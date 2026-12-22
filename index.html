@@ -2746,12 +2746,18 @@ function wayKind(before,after,step){
 // Gelöst: die Variable allein neben einer Zahl, bei Termen ausgerechnet und ohne Klammer
 const wayNumber=a=>{a=un(a);if(is(a,'neg'))a=is(un(a.a),'n')?neg(un(a.a)):null;return is(a,'n')?a:null}
 const wayGrouped=a=>!!a&&(a.t==='group'||wayGrouped(a.a)||wayGrouped(a.b))
+// Summanden samt Vorzeichen; die Reihenfolge von Summanden und Faktoren ist egal
+const waySummands=a=>terms(a).map(({a,sg})=>{
+ const plain=x=>{while(is(x,'neg')||is(x,'n')&&x.n<0){sg=-sg;x=neg(x)}return x}
+ const f=factors(plain(a)).map(x=>JSON.stringify(plain(x))).sort()
+ return sg+' '+f.join(' ')
+}).sort().join(';')
 function waySolved(task,e){
  try{
   const g=task.target,value=s=>num(parse(s).l)
-  if(g.type==='term')return !e.r&&peq(poly(e.l),poly(parse(g.expr).l))&&!wayGrouped(e.l)&&terms(e.l).length===terms(polynomial(e.l)).length
+  if(g.type==='term')return !e.r&&peq(poly(e.l),poly(parse(g.expr).l))&&!wayGrouped(e.l)&&waySummands(e.l)===waySummands(polynomial(e.l))
   return !!e.r&&[[e.l,e.h,e.r],[e.h,e.l,flip(e.r)]].some(([x,y,r])=>{
-   if(!is(x,'v')||x.v!==g.v||r!==(g.type==='eq'?'=':g.r))return false
+   if(!is(un(x),'v')||un(x).v!==g.v||r!==(g.type==='eq'?'=':g.r))return false
    if(g.type==='ineq'||g.values.length===1)return eq(wayNumber(y),value(g.type==='eq'?g.values[0]:g.value))
    const n=is(un(y),'pm')&&wayNumber(un(y).a)
    return !!n&&g.values.every(s=>{const v=value(s);return Math.abs(v.n)===Math.abs(n.n)&&v.d===n.d})
@@ -2782,9 +2788,11 @@ function wayCancels(x,y){
 // Die Arten eines Wegs der Reihe nach
 function wayKinds(steps){
  const list=[]
+ let before='' // Art davor, auch wenn dieser Schritt später gestrichen wird
  steps.slice(1).forEach((s,i)=>{
   const kind=wayKind(steps[i].e,s.e,s)
-  if(!kind)return
+  if(!kind||kind==='G'&&before==='B·')return // dieses G gehört zum Mal oder Durch
+  before=kind
   const cmd=kind.startsWith('B')?s.command9:null
   if(cmd){
    let j=list.length-1
@@ -2793,7 +2801,7 @@ function wayKinds(steps){
   }
   list.push({kind,cmd})
  })
- // G direkt nach Mal oder Durch gehört zu diesem Befehl
+ // Nach dem Streichen kann ein G neu hinter Mal oder Durch stehen
  return list.reduce((out,{kind})=>(kind==='G'&&out.at(-1)==='B·'||out.push(kind),out),[])
 }
 const wayDifferent=(a,b)=>a[0]!==b[0]||a.some(k=>!b.includes(k))||b.some(k=>!a.includes(k))

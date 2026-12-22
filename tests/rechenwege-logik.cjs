@@ -161,4 +161,43 @@ assert(t("wayDifferent(['B·','K','B+'],['B·','B+'])"))
 assert(!t("wayDifferent(['B·','B+','B·'],['B·','B+'])"))
 assert(t("wayDifferent(['B+','B·'],['B·','B+'])"))
 assert(!t("wayDifferent([],[])"))
+// Klammer um die Variable ändert nichts am Gelöst-Sein
+assert(solved('eq-zwei-wege-klammer','(x)=10'));assert(solved('eq-zwei-wege-klammer','10=(x)'))
+assert(solved('inequality-gesperrt-subtrahieren','3>=(x)'))
+// Terme: jeder Summand in Normalform
+for(const e of ['34/2','9+8'])assert(!solved('root-fehler-summe-unter-wurzel',e),e)
+for(const e of ['14x/2+28','7x+4*7','3x+4x+28','7*1*x+28','7x+28+0','x*x+7x+28-x*x'])assert(!solved('terms-zwei-wege-gemeinsamer-faktor',e),e)
+for(const e of ['7x+28','28+7x','x*7+28','28+x*7'])assert(solved('terms-zwei-wege-gemeinsamer-faktor',e),e)
+for(const e of ['-3+7x','7x-3','x*7-3'])assert(t(`waySolved({target:{type:'term',expr:'7x-3'}},parse('${e}'))`),e)
+assert(!t("waySolved({target:{type:'term',expr:'7x-3'}},parse('7x+3'))"))
+
+// Echte Abläufe auf dem Blatt: Befehle, Menüschritte und Ziehen
+t("msg=m=>{globalThis.M=m};openModal=a=>{globalThis.M='MODAL '+a}")
+const grew=(code,label)=>{const n=t('wf.steps.length');t(code);assert.equal(t('wf.steps.length'),n+1,label+' | '+t('estr(last(wf).e)')+' | '+t('globalThis.M'))}
+const cmd=(o,a)=>grew(`both(wf,'${o}',parse('${a}').l)`,o+' '+a)
+const op=(p,label)=>grew(`selected={id:wf.id,path:'${p}'};runOp(operations(last(wf).e,'${p}').findIndex(o=>o.label.startsWith('${label}')))`,p+' '+label)
+const calc=(...ps)=>ps.forEach(p=>op(p,'Berechnen'))
+const drag=(a,b,z='center')=>grew(`tryDrop({id:wf.id,path:'${a}'},{id:wf.id,path:'${b}',zone10:'${z}'})`,'ziehe '+a+' auf '+b)
+const route=(id,moves)=>{t(`var wf=mathblock(wayTask('${id}').start,0,0);state.blocks=[wf];globalThis.M=''`);moves();assert(t(`waySolved(wayTask('${id}'),last(wf).e)`),id+' '+t('estr(last(wf).e)'));const k=JSON.parse(t('JSON.stringify(wayKinds(wf.steps))'));return k}
+const differ=(a,b)=>t(`wayDifferent(${JSON.stringify(a)},${JSON.stringify(b)})`)
+const both2=(id,one,two)=>{const a=route(id,one),b=route(id,two);assert.equal(differ(a,b),true,id);assert.equal(differ(a,route(id,one)),false,id);assert.equal(differ(b,route(id,two)),false,id)}
+both2('eq-zwei-wege-klammer',
+ ()=>{cmd('div','4');calc('l','h');cmd('add','3');calc('l','h')},
+ ()=>{op('l','Ausmultiplizieren');calc('lb');cmd('add','12');calc('l','h');cmd('div','4');calc('l','h')})
+both2('percent-zwei-wege-gutschein',
+ ()=>{cmd('div','0.8');calc('l','h');cmd('add','10');calc('l','h')},
+ ()=>{op('l','Ausmultiplizieren');calc('lb');cmd('add','8');calc('l','h');cmd('div','0.8');calc('l','h')})
+both2('eq-zwei-wege-halbe-drittel',
+ // Nenner nacheinander beseitigen: x/3·6 lässt sich auf dem Blatt nicht in einem Schritt ausrechnen
+ ()=>{cmd('mul','3');op('l','Ausmultiplizieren');op('h','Ausmultiplizieren');calc('la','lb','hb');cmd('mul','2');op('l','Ausmultiplizieren');op('h','Ausmultiplizieren');calc('la','lb','hb');drag('hab','haab','before');calc('haa','ha');cmd('sub','2x');drag('laa','lb');drag('haa','hb');cmd('add','6');calc('l');drag('hb','haa')},
+ ()=>{cmd('add','1');drag('lab','lb');calc('h');cmd('sub','x/3');drag('laa','lb');calc('h');cmd('mul','6');calc('l');drag('hb','haa');calc('h')})
+both2('frac-zwei-wege-nenner',
+ ()=>{cmd('mul','x-2');op('h','Ausmultiplizieren');calc('hb');cmd('add','6');calc('l','h');cmd('div','3');calc('l','h')},
+ ()=>{cmd('div','3');op('l','Doppelbruch');op('la','2·3');drag('laab','lbb');calc('h');cmd('mul','x-2');cmd('add','2');calc('l','h')})
+
+// Ein G nach Mal oder Durch wird nie gezählt, auch wenn der Befehl gestrichen ist
+const kinds=(start,moves)=>{t(`var wf=mathblock('${start}',0,0);state.blocks=[wf];globalThis.M=''`);moves();return JSON.parse(t('JSON.stringify(wayKinds(wf.steps))'))}
+assert.deepEqual(kinds('x/2=5/2',()=>{cmd('mul','2');calc('l');cmd('div','2')}),[])
+assert.deepEqual(kinds('x=5',()=>{cmd('mul','2');cmd('div','2');calc('l');calc('h')}),[])
+assert.deepEqual(kinds('x=5',()=>{cmd('mul','2');cmd('div','2');drag('lab','lb');calc('h')}),[])
 console.log('PASS')

@@ -2726,6 +2726,7 @@ function wayMinus(a,out=[]){if(!a)return out;const q=a.t==='sub'?a.b:a.t==='neg'
 function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);return b.length<a.length&&a.some(q=>!wayHas(y,q))}
 const wayBare=a=>!a?.a?a:a.t==='group'?wayBare(a.a):a.b?B(a.t,wayBare(a.a),wayBare(a.b)):U(a.t,wayBare(a.a))
 function wayFractions(a,out=[]){if(!a)return out;if(a.t==='div')out.push(JSON.stringify(wayBare(a)));wayFractions(a.a,out);wayFractions(a.b,out);return out}
+const wayVar=a=>!!a&&(a.t==='v'||wayVar(a.a)||wayVar(a.b))
 // Ausklammern: ein Faktor des neuen Produkts steckte vorher in jedem Summanden
 function wayFactorsOut(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),fs=factors(b);return waySum(a)&&fs.some(waySum)&&fs.some(f=>terms(un(a)).every(s=>factors(s.a).some(g=>eq(un(g),un(f)))))}
 function wayKind(before,after,step){
@@ -2735,9 +2736,11 @@ function wayKind(before,after,step){
  if(step?.why?.startsWith('Quadratwurzel'))return 'W'
  const sides=['l','h']
  if(sides.some(k=>wayExpands(before[k],after[k])||wayOpensMinus(before[k],after[k])))return 'K'
- if(sides.some(k=>wayExpands(after[k],before[k])||wayFactorsOut(before[k],after[k])))return 'F'
- const fractions=e=>JSON.stringify(sides.flatMap(k=>wayFractions(e[k])).sort())
- return fractions(before)===fractions(after)?'':'G'
+ // F nur, wenn die neue Klammer eine Variable enthält: (2+3)x ist bloßes Zusammenfassen
+ if(sides.some(k=>(wayExpands(after[k],before[k])||wayFactorsOut(before[k],after[k]))&&waySums(after[k]).some(q=>wayVar(q)&&!wayHas(before[k],q))))return 'F'
+ // G nur, wenn sich im kleinsten geänderten Teil die Brüche ändern und dieser vorher keine Summe war
+ const fractions=a=>JSON.stringify(wayFractions(a).sort())
+ return sides.some(k=>{const [a,b]=wayDiff(before[k],after[k]);return a&&b&&!waySum(a)&&fractions(a)!==fractions(b)})?'G':''
 }
 
 render();save();

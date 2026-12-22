@@ -80,6 +80,14 @@ assert.equal(kind('7x+28','7(x+4)'),'F')
 assert.equal(kind('4(x-3)/4','x-3'),'G')
 assert.equal(kind('17+4','21'),'')
 
+// Zusammenfassen und Rechnen mit Zahlen im Nenner ist kein G
+for(const [a,b] of [['x/3+x/3=2','2x/3=2'],['x/3+2x/3=2','x=2'],['x/2-x/3=3','x/6=3'],['x/(2*3)=1','x/6=1'],['(x+2)/(3+1)=2','(x+2)/4=2']])assert.equal(kind(a,b),'',a)
+for(const [a,b] of [['6/((x-2)*3)=1','2/(x-2)=1'],['4(x-3)/4=7','x-3=7'],['(2x^2-18)/2=0','2x^2/2-18/2=0'],['6x/3=4','2x=4'],['6x/3+1=5','2x+1=5']])assert.equal(kind(a,b),'G',a)
+// Zahlenklammer ist kein Ausklammern
+assert.equal(kind('2x+3x=10','(2+3)x=10'),'')
+assert.equal(kind('2(x+1)+3(x+1)=10','(2+3)(x+1)=10'),'')
+assert.equal(kind('7x+28','7(x+4)'),'F')
+
 // Mal und durch positive Wurzelkonstanten
 const run=(start,op,a,q='')=>{t(`var wb=mathblock('${start}',0,0);${q&&`wb.assignment={title:'T',goal:'x=0',allowed:${q}};`}state.blocks.push(wb);both(wb,'${op}',parse('${a}').l)`);return t('estr(last(wb).e)')}
 assert.equal(run('sqrt(6)(x-2)=3sqrt(6)','div','sqrt(6)'),'sqrt(6)·(x - 2)/sqrt(6) = 3·sqrt(6)/sqrt(6)')

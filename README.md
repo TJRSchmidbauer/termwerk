@@ -1,0 +1,113 @@
+# Termwerk
+
+**Algebra zum Anfassen.** Eine freie, interaktive Mathematikwerkstatt für den Browser – entwickelt für den Mathematikunterricht, insbesondere am bayerischen Gymnasium.
+
+Ein Projekt von Tobias Schmidbauer · [schmidbauer.io](https://schmidbauer.io)
+
+Termwerk verbindet das Rechnen wie auf einem Schulheft mit einer frei gestaltbaren digitalen Arbeitsfläche. Schülerinnen und Schüler verschieben Terme und Gleichungen, erproben eigene Lösungswege und behalten die einzelnen Rechenschritte im Blick. Die App ist keine automatische Lösungsmaschine: Auch mathematisch zulässige Umwege sollen möglich bleiben.
+
+## Schnellstart
+
+1. Die Datei [index.html](index.html) herunterladen (in GitHub über die Schaltfläche zum Herunterladen der Rohdatei oder über **Code → Download ZIP**).
+2. Im Browser öffnen. Auf einem iPad empfiehlt sich die über eine Website bereitgestellte Fassung in Safari, da lokale HTML-Dateien je nach iPadOS-Version nur in einer Vorschau geöffnet werden.
+3. Über die Werkzeugleiste eine Rechnung, Gleichung, Aufgabe oder einen Graphen hinzufügen und direkt auf dem Blatt arbeiten.
+4. Über das Dateimenü die Arbeitsfläche als JSON sichern oder ausdrucken.
+
+Für eine eigene Website genügt es, die HTML-Datei als statische Seite bereitzustellen. Kein Build, keine Paketinstallation, kein Backend und kein Konto erforderlich. Alternativ kann man im Projektordner lokal `python3 -m http.server 8000` starten und `http://localhost:8000` aufrufen.
+
+## Bedienung
+
+| Geste / Werkzeug | Funktion |
+| --- | --- |
+| Zahl, Variable, Vorzeichen oder Operator ziehen | Den gewählten Bestandteil umformen; die Vorschau zeigt den möglichen nächsten Schritt. |
+| Halten | Die Auswahl auf einen größeren zusammengehörigen Ausdruck erweitern. |
+| Zwischen Summanden ablegen | Summanden umordnen; auf gleichartigen Summanden ablegen, um zusammenzufassen. |
+| Auf freie Fläche ziehen | Eine Nebenrechnung anlegen; ganze Rechnungen über das Gleichheitszeichen oder den Griff verschieben. |
+| Rechten Verbindungspunkt ziehen | Zwei Gleichungen verknüpfen oder auf freier Fläche einen alternativen Rechenweg beginnen. |
+| Lösung in eine Variable ziehen | Beispielsweise aus `x = 3` den Wert 3 in eine andere Gleichung einsetzen. |
+| Senkrechten Befehlsstrich antippen | Eine Operation für beide Seiten eingeben, etwa `│ − 3` oder `│ : 2`. |
+| Einkreisen | Mehrere Summanden oder Faktoren als Gruppe auswählen. |
+| Schreibwerkzeug | Direkt auf die Fläche schreiben, Erkennungsvorschlag prüfen und übernehmen. |
+| Rückgängig / Wiederholen | Lösungswege nachvollziehen und korrigieren. |
+
+Nicht jede beliebige Geste ist mathematisch zulässig. Die App bietet für erkannte Kontexte passende Operationen an, weist ungültige Schritte zurück und lässt bewusst auch längere, korrekte Wege zu.
+
+## Funktionsumfang und Unterricht
+
+- Freie Arbeitsfläche mit Rechenwegen, Verbindungen, Abzweigungen und Nebenrechnungen.
+- Termumformungen, lineare Gleichungen und Gleichungssysteme (Einsetzungs-, Gleichsetzungs- und Additionsverfahren), Brüche, Potenzen und Wurzeln.
+- Funktionsgraphen, ausgewählte algebraische und funktionale Lernbereiche sowie Formeln und physikalische Anwendungsaufgaben.
+- Aufgabensammlung mit Themen, Jahrgangsbezug, Anforderungsbereichen, gestuften Hilfen und Lösungen; Schwerpunkt Jahrgangsstufen 7–9.
+- Regelkarten, Übungsangebote und lokale Lernspuren.
+- Werkzeuge für Lehrkräfte: eigene Aufgaben, Import/Export und Druck.
+- Finger-, Stift- und Mausbedienung; alternative Zielauswahl durch Antippen.
+
+Die Aufgaben orientieren sich an [LehrplanPLUS Bayern](https://www.lehrplanplus.bayern.de/). Die Zuordnung zu Lernbereichen und Anforderungsbereichen ist ein didaktischer Vorschlag, keine amtliche Freigabe und kein vollständiger Lehrplanersatz.
+
+## Datenschutz und Technik
+
+Termwerk besteht aus einer eigenständigen HTML-Datei (HTML, CSS, JavaScript). Die mathematische Verarbeitung und die Handschrifterkennung erfolgen lokal im Browser. Schriften sind eingebettet; die Content Security Policy unterbindet externe Verbindungen der App (`connect-src 'none'`). Es sind keine Konten, Analyse- oder Trackingdienste eingebunden. Bei Bereitstellung im Internet gelten zusätzlich die Datenschutzbedingungen des jeweiligen Webhosters.
+
+Arbeitsstände und Lernspuren werden im lokalen Browserspeicher gespeichert. Sie sind nicht geräteübergreifend synchronisiert und können beim Löschen von Browserdaten verloren gehen. Deshalb wichtige Arbeiten als JSON exportieren. Exporte können eigene Eingaben und Lernspuren enthalten; beim Teilen entsprechend sorgfältig umgehen.
+
+## Entwicklungsstand und bekannte Schwächen
+
+Termwerk befindet sich in aktiver Entwicklung. Es ist für die Erprobung im Unterricht gedacht, aber noch kein vollständig validiertes Computeralgebrasystem.
+
+| Bereich | Aktuelle Grenze |
+| --- | --- |
+| Mathematik | Der eigene symbolische Rechenkern deckt nicht sämtliche Ausdrücke oder Sonderfälle ab. Definitionsmengen, Vorzeichenwechsel bei Ungleichungen, nicht äquivalente Umformungen und mögliche Scheinlösungen brauchen weitere systematische Tests. |
+| Funktionsanalyse | Graphen und ausgewählte Analysefunktionen sind vorhanden; keine vollständige, verifizierte Kurvendiskussion sämtlicher Funktionstypen. |
+| Direkte Manipulation | Bei dicht stehenden Ausdrücken und verschachtelten Brüchen oder Potenzen können Griff und Ziel mehrdeutig sein. Nicht alle sinnvollen Transformationen werden bereits angeboten. |
+| Handschrift | Lokale, vereinfachte Zeichenerkennung; insbesondere komplexe zweidimensionale Formeln, Brüche, Indizes und uneindeutige Zeichen können falsch erkannt werden. Vorschläge stets prüfen. |
+| Touch und Layout | Die Fingerbedienung wurde vom Projektinitiator auf seinem iPad positiv beurteilt. Die jüngste visuelle Überarbeitung wurde noch nicht erneut auf realer Hardware geprüft. Kleine Displays, Stiftbedienung, Mehrfinger-Gesten und Safari brauchen weitere Tests. |
+| Didaktik | Lehrplanabdeckung, Aufgabenvielfalt, AFB-Kennzeichnung und Rückmeldungen sind noch nicht flächendeckend fachlich validiert. |
+| Barrierefreiheit | Tastaturbedienung, Screenreader, Fokusführung und Kontraste müssen umfassender geprüft werden. |
+| Wartbarkeit | Die Anwendung ist derzeit bewusst eine einzelne HTML-Datei; mit wachsendem Umfang werden getrennte Module und reproduzierbare Builds sinnvoll. |
+
+Die automatisierten Tests prüfen ausgewählte mathematische und Interaktionsfälle mit einem simulierten DOM. Sie ersetzen weder Browser- noch reale Gerätetests.
+
+## Weiterentwicklung
+
+### Priorität 1 – Stabilität und Bedienung
+
+- Reale Testmatrix für iPad/Safari (Finger und Pencil), iPhone, Android, Chromebook und Desktop; dabei besonders eng stehende Terme und lange Rechenwege testen.
+- Präzisere Griffbereiche, stabile Auswahl beim Halten und eindeutige Vorschauen auch bei negativen Zahlen, Brüchen und verschachtelten Ausdrücken.
+- Systematische Äquivalenz-, Definitionsmengen- und Regressionstests; mathematisch richtige Umwege ebenso prüfen wie korrekte Ablehnungen.
+- Handschrifterkennung lokal erweitern, Korrekturmöglichkeiten vereinfachen und mehrdeutige Zeichen besser behandeln.
+- Rechenpfade und Verknüpfungen auch bei komplexen Gleichungssystemen lesbar halten.
+
+### Priorität 2 – Unterrichtsqualität
+
+- Aufgabenbank am Fachlehrplan systematisch überprüfen und bis zur Oberstufe ausbauen.
+- Verschiedene Lösungswege vergleichen, Fehler diagnostizieren und begründen lassen; Hilfen stärker auf den konkreten Teilschritt abstimmen.
+- Funktionsanalyse, Parameteruntersuchungen und mathematisch konsistente Verbindungen zwischen Graphen und Termen ausbauen.
+- Barrierefreiheit verbessern und unabhängige Rückmeldungen von Lehrkräften und Lernenden sammeln.
+
+### Später
+
+- Optionale lokale Unterrichtsvorlagen, verbesserte Arbeitsblatt- und Lösungswegexporte.
+- Modulare Quellcode-Struktur mit automatisierten Browser- und Gerätetests.
+- Weiterführende experimentelle Interaktionsideen erst nach Stabilisierung der Kernfunktionen. Kein gemeinsames Ökosystem, kein Cloud-Zwang.
+
+## Entwicklung und Tests
+
+Die Datei `index.html` ist der aktuelle vollständige Quellcode. Die mitgelieferten JavaScript-Regressionstests benötigen lediglich Node.js und keine zusätzlichen Pakete. Im Projektordner ausführen:
+
+```sh
+for test in tests/*.cjs; do node "$test" || exit 1; done
+```
+
+Fehlermeldungen und Verbesserungsvorschläge sind willkommen. Bei einem Fehler bitte Ausdruck, erwarteten Rechenschritt, tatsächliches Ergebnis sowie Gerät, Browser und Eingabemethode angeben. Keine personenbezogenen Schülerdaten hochladen.
+
+## KI-Hinweis
+
+Konzeption, didaktische Vorgaben und praktische Erprobung stammen von Tobias Schmidbauer. Die technische Umsetzung, Überarbeitung, Dokumentation und Teile der Testentwicklung entstanden mit Unterstützung generativer KI (ChatGPT/Codex und KI-Agenten). Die Anwendung selbst benötigt zur Laufzeit keine generative KI und keinen KI-Dienst. KI-generierter Code und didaktische Inhalte können Fehler enthalten; Hinweise und fachliche Prüfungen sind ausdrücklich erwünscht.
+
+## Lizenz
+
+Der ursprüngliche Programmcode und die Projektdokumentation stehen unter der [MIT-Lizenz](LICENSE). Eine Nutzung, Veränderung und Weitergabe ist unter deren Bedingungen möglich.
+
+Die eingebetteten Schriftarten **Space Grotesk** und **Atkinson Hyperlegible Next** werden separat unter der **SIL Open Font License 1.1** weitergegeben; siehe [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) und die vollständigen Lizenztexte im HTML-Quellcode. Die MIT-Lizenz umfasst diese Drittanbieter-Schriften nicht.
+
+Termwerk ist ein eigenständiges Projekt. Projektname, ts.-Marke und Websitegestaltung sind nicht als Freigabe von Markenrechten zu verstehen.

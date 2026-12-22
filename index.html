@@ -1162,7 +1162,8 @@ lineGuess=function(lines){let strokes=lines.filter(l=>l.length>1).map(l=>{let xs
 let out=[],group=[];for(let s of strokes.sort((a,b)=>a.x-b.x)){let prev=group.at(-1);if(prev&&s.Y-s.y>0.14*(prev.Y-prev.y)&&s.x>prev.X+3&&s.Y<prev.y+.48*(prev.Y-prev.y)&&s.Y-s.y<.8*(prev.Y-prev.y)&&prev.Y-prev.y>35){out.push(...rowGuess5(group.map(g=>g.l)),['^']);group=[]}group.push(s)}return out.concat(rowGuess5(group.map(g=>g.l)))}
 
 /* Alternatives are explicit and preserve domains. Do not rank a route as a mistake. */
-const detourOriginalAcross=across,detourBoth=both,detourOriginalOps=operations;
+const detourOriginalAcross=across,detourOriginalOps=operations;
+let detourBoth=both;
 function detourData(b,path){
  const e=last(b).e,a=get(e,path),side=path[0],root=e[side],list=[],termsHere=wholeTermsWithPaths(root,side),t=termsHere.find(t=>path.startsWith(t.p));
  const allowed=op=>!b.assignment||b.assignment.allowed.includes(op);
@@ -1670,11 +1671,11 @@ function preview9(d,op,a=part9(d)){
  let b=find(d.id),e=last(b).e,m=['mul','div'].includes(op),n=num(a)
  if(!e.r||b.assignment&&!b.assignment.allowed.includes(op))return
  if(e.r==='='&&op==='div'&&is(a,'v')&&!b.assignment)return cmd9(op,a)+'  →  Nullfall prüfen'
- if(m?!n?.n:!poly(a))return
+ if(m?!n?.n&&!wayRootConst(a):!poly(a))return
  a=grouped9(a)
- let f={r:m&&n.n<0?flip(e.r):e.r,l:B(op,e.l,a),h:B(op,e.h,a)}
+ let f={r:m&&n?.n<0?flip(e.r):e.r,l:B(op,e.l,a),h:B(op,e.h,a)}
  safe(f)
- if(state.settings.fast)for(let k of ['l','h'])f[k]=polynomial(f[k])||simplify(f[k])||f[k]
+ if(state.settings.fast&&(!m||n))for(let k of ['l','h'])f[k]=polynomial(f[k])||simplify(f[k])||f[k]
  return cmd9(op,a)+'  →  '+estr(f)
 }
 function apply9(d,op,a=part9(d)){
@@ -2698,6 +2699,45 @@ function wayStatus(task){
  if(task.format!=='zwei-wege')return x.solved?'gelöst':'offen'
  let n=x.ways.length
  return n===0?'offen':n===1?'1 Weg gefunden':'2 Wege gefunden'
+}
+
+// Malnehmen und Teilen mit positiven Konstanten wie sqrt(6), die num() nicht ausrechnen kann
+function wayPositive(a){return !!a&&(a.t==='n'?a.n>0:['sqrt','group'].includes(a.t)?wayPositive(a.a):['mul','div'].includes(a.t)&&wayPositive(a.a)&&wayPositive(a.b))}
+function wayRootConst(a){return wayPositive(a)&&!num(a)}
+const wayBoth=both
+both=function(b,op,a,why){
+ const e=last(b).e
+ if(!e.r||!['mul','div'].includes(op)||!wayRootConst(a))return wayBoth(b,op,a,why)
+ if(b.assignment&&!b.assignment.allowed.includes(op))throw Error('Diese Operation ist für die Aufgabe gesperrt.')
+ const f={r:e.r,l:B(op,e.l,a),h:B(op,e.h,a)}
+ mark9(f,op,a)
+ change(b,f,why||'Auf beiden Seiten '+(op==='mul'?'multiplizieren':'dividieren')+' ('+str(a)+')')
+}
+detourBoth=both // across() erkennt daran, dass both nicht für eine Vorschau ersetzt ist
+
+// Art eines Schritts
+const waySum=a=>['add','sub'].includes(un(a)?.t)
+function wayDiff(a,b){while(a&&b&&a.t===b.t&&!eq(a,b)){const x=a.a&&b.a&&eq(a.a,b.a),y=a.b&&b.b&&eq(a.b,b.b);if(a.b&&x&&!y){a=a.b;b=b.b}else if(a.b&&y&&!x||!a.b&&a.a){a=a.a;b=b.a}else break}return [a,b]}
+function waySums(a,out=[]){if(!a)return out;for(const f of a.t==='mul'?factors(a):a.t==='pow'?[a.a]:[])if(waySum(f))out.push(un(f));waySums(a.a,out);waySums(a.b,out);return out}
+const wayHas=(a,s)=>!!a&&(eq(un(a),s)||wayHas(a.a,s)||wayHas(a.b,s))
+function wayExpands(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),s=waySums(a);return waySum(b)&&s.some(q=>!wayHas(b,q))&&waySums(b).length<s.length}
+// Klammern mit Variablen, vor denen ein Minus steht
+function wayMinus(a,out=[]){if(!a)return out;const q=a.t==='sub'?a.b:a.t==='neg'?a.a:null;if(q&&waySum(q)&&!num(q))out.push(un(q));wayMinus(a.a,out);wayMinus(a.b,out);return out}
+function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);return b.length<a.length&&a.some(q=>!wayHas(y,q))}
+const wayBare=a=>!a?.a?a:a.t==='group'?wayBare(a.a):a.b?B(a.t,wayBare(a.a),wayBare(a.b)):U(a.t,wayBare(a.a))
+function wayFractions(a,out=[]){if(!a)return out;if(a.t==='div')out.push(JSON.stringify(wayBare(a)));wayFractions(a.a,out);wayFractions(a.b,out);return out}
+// Ausklammern: ein Faktor des neuen Produkts steckte vorher in jedem Summanden
+function wayFactorsOut(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),fs=factors(b);return waySum(a)&&fs.some(waySum)&&fs.some(f=>terms(un(a)).every(s=>factors(s.a).some(g=>eq(un(g),un(f)))))}
+function wayKind(before,after,step){
+ const op=step?.command9?.op
+ if(op==='add'||op==='sub')return 'B+'
+ if(op==='mul'||op==='div')return 'B·'
+ if(step?.why?.startsWith('Quadratwurzel'))return 'W'
+ const sides=['l','h']
+ if(sides.some(k=>wayExpands(before[k],after[k])||wayOpensMinus(before[k],after[k])))return 'K'
+ if(sides.some(k=>wayExpands(after[k],before[k])||wayFactorsOut(before[k],after[k])))return 'F'
+ const fractions=e=>JSON.stringify(sides.flatMap(k=>wayFractions(e[k])).sort())
+ return fractions(before)===fractions(after)?'':'G'
 }
 
 render();save();

@@ -2743,6 +2743,61 @@ function wayKind(before,after,step){
  return sides.some(k=>{const [a,b]=wayDiff(before[k],after[k]);return a&&b&&!waySum(a)&&fractions(a)!==fractions(b)})?'G':''
 }
 
+// Gelöst: die Variable allein neben einer Zahl, bei Termen ausgerechnet und ohne Klammer
+const wayNumber=a=>{a=un(a);if(is(a,'neg'))a=is(un(a.a),'n')?neg(un(a.a)):null;return is(a,'n')?a:null}
+const wayGrouped=a=>!!a&&(a.t==='group'||wayGrouped(a.a)||wayGrouped(a.b))
+function waySolved(task,e){
+ try{
+  const g=task.target,value=s=>num(parse(s).l)
+  if(g.type==='term')return !e.r&&peq(poly(e.l),poly(parse(g.expr).l))&&!wayGrouped(e.l)&&terms(e.l).length===terms(polynomial(e.l)).length
+  return !!e.r&&[[e.l,e.h,e.r],[e.h,e.l,flip(e.r)]].some(([x,y,r])=>{
+   if(!is(x,'v')||x.v!==g.v||r!==(g.type==='eq'?'=':g.r))return false
+   if(g.type==='ineq'||g.values.length===1)return eq(wayNumber(y),value(g.type==='eq'?g.values[0]:g.value))
+   const n=is(un(y),'pm')&&wayNumber(un(y).a)
+   return !!n&&g.values.every(s=>{const v=value(s);return Math.abs(v.n)===Math.abs(n.n)&&v.d===n.d})
+  })
+ }catch{return false}
+}
+
+// Vorzeichen und Quadrat einer Konstanten: damit bleibt der Vergleich auch mit sqrt(6) exakt
+function waySquare(a){
+ a=un(a)
+ const n=num(a)
+ if(n)return {sg:Math.sign(n.n),q:N(n.n*n.n,n.d*n.d)}
+ if(is(a,'sqrt')){const x=num(a.a);return x&&x.n>=0?{sg:1,q:x}:null}
+ if(!['mul','div'].includes(a.t))return null
+ const x=waySquare(a.a),y=waySquare(a.b)
+ return x&&y?{sg:x.sg*y.sg,q:num(B(a.t,x.q,y.q))}:null
+}
+// Heben sich zwei Befehle (command9) genau auf?
+function wayCancels(x,y){
+ const plus={add:1,sub:-1},times={mul:1,div:-1}
+ try{
+  if(plus[x.op]&&plus[y.op]){const s=padd(scale(poly(x.a),N(plus[x.op])),scale(poly(y.a),N(plus[y.op])));return !!s&&!Object.keys(s).length}
+  if(!times[x.op]||!times[y.op])return false
+  const [p,q]=[x,y].map(c=>waySquare(c.op==='mul'?c.a:B('div',N(1),c.a)))
+  return !!p&&!!q&&p.sg*q.sg===1&&one(num(B('mul',p.q,q.q)))
+ }catch{return false}
+}
+// Die Arten eines Wegs der Reihe nach
+function wayKinds(steps){
+ const list=[]
+ steps.slice(1).forEach((s,i)=>{
+  const kind=wayKind(steps[i].e,s.e,s)
+  if(!kind)return
+  const cmd=kind.startsWith('B')?s.command9:null
+  if(cmd){
+   let j=list.length-1
+   while(list[j]?.kind==='G')j-- // Ausrechnen dazwischen trennt zwei Befehle nicht
+   if(list[j]?.cmd&&wayCancels(list[j].cmd,cmd)){list.splice(j,1);return}
+  }
+  list.push({kind,cmd})
+ })
+ // G direkt nach Mal oder Durch gehört zu diesem Befehl
+ return list.reduce((out,{kind})=>(kind==='G'&&out.at(-1)==='B·'||out.push(kind),out),[])
+}
+const wayDifferent=(a,b)=>a[0]!==b[0]||a.some(k=>!b.includes(k))||b.some(k=>!a.includes(k))
+
 render();save();
 </script><style id="identity11">
 @media screen{

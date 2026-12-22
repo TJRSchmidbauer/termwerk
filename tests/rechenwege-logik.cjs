@@ -86,7 +86,6 @@ for(const [a,b] of [['6/((x-2)*3)=1','2/(x-2)=1'],['4(x-3)/4=7','x-3=7'],['(2x^2
 // Zahlenklammer ist kein Ausklammern
 assert.equal(kind('2x+3x=10','(2+3)x=10'),'')
 assert.equal(kind('2(x+1)+3(x+1)=10','(2+3)(x+1)=10'),'')
-assert.equal(kind('7x+28','7(x+4)'),'F')
 
 // Mal und durch positive Wurzelkonstanten
 const run=(start,op,a,q='')=>{t(`var wb=mathblock('${start}',0,0);${q&&`wb.assignment={title:'T',goal:'x=0',allowed:${q}};`}state.blocks.push(wb);both(wb,'${op}',parse('${a}').l)`);return t('estr(last(wb).e)')}
@@ -106,4 +105,60 @@ assert.equal(t("preview9({id:wp.id},'div',parse('-sqrt(2)').l)"),undefined)
 t('state.settings.fast=false')
 // across erkennt weiterhin, ob both nur für die Vorschau ersetzt ist
 assert.equal(t('both===detourBoth'),true)
+// Gelöst
+const solved=(id,e)=>t(`waySolved(wayTask('${id}'),parse('${e}'))`)
+assert(solved('eq-zwei-wege-klammer','x=10'));assert(solved('eq-zwei-wege-klammer','10=x'))
+assert(!solved('eq-zwei-wege-klammer','x=7+3'));assert(!solved('eq-zwei-wege-klammer','x=9'))
+assert(solved('inequality-gesperrt-subtrahieren','3>=x'));assert(!solved('inequality-gesperrt-subtrahieren','x>=3'))
+assert(solved('terms-zwei-wege-gemeinsamer-faktor','28+7x'))
+assert(!solved('terms-zwei-wege-gemeinsamer-faktor','7(x+4)'));assert(!solved('terms-zwei-wege-gemeinsamer-faktor','3x+4x+28'))
+assert(t("waySolved(wayTask('quad-zwei-wege-reinquadratisch'),{r:'=',l:V('x'),h:U('pm',N(3))})"))
+assert(!solved('quad-zwei-wege-reinquadratisch','x=3'))
+assert(solved('quad-zwei-wege-reinquadratisch','±3=x'));assert(!solved('quad-zwei-wege-reinquadratisch','x=±4'))
+assert(!solved('eq-zwei-wege-klammer','x=±10'));assert(!solved('eq-zwei-wege-klammer','x<10'));assert(!solved('eq-zwei-wege-klammer','y=10'))
+assert(!solved('eq-zwei-wege-klammer','x=20/2'));assert(!solved('eq-zwei-wege-klammer','2x=20'));assert(!solved('eq-zwei-wege-klammer','10'))
+assert(solved('inequality-gesperrt-addieren','x>=3'));assert(solved('inequality-gesperrt-addieren','3<=x'))
+assert(!solved('inequality-gesperrt-addieren','x>3'));assert(!solved('inequality-gesperrt-addieren','x=3'))
+assert(solved('inequality-fehler-zeichen','x<-2'));assert(solved('inequality-fehler-zeichen','-2>x'));assert(!solved('inequality-fehler-zeichen','x<2'))
+assert(solved('root-fehler-summe-unter-wurzel','17'));assert(!solved('root-fehler-summe-unter-wurzel','13+4'))
+assert(!solved('root-fehler-summe-unter-wurzel','sqrt(289)'));assert(!solved('root-fehler-summe-unter-wurzel','x=17'))
+// Dezimalzahl und Bruch als eine Zahl
+for(const h of ['N(3,2)','neg(N(-3,2))'])assert(t(`waySolved({target:{type:'eq',v:'x',values:['1.5']}},{r:'=',l:V('x'),h:${h}})`),h)
+assert(t("waySolved({target:{type:'eq',v:'x',values:['1.5']}},parse('x=1.5'))"))
+// Beliebige Eingaben werfen nie
+for(const e of ['undefined','null','{}',"{r:'='}","{r:'=',l:V('x')}","{r:'=',l:V('x'),h:{t:'neg'}}","{r:'=',l:V('x'),h:{t:'pm'}}","{l:{t:'div',a:N(1),b:N(0)}}","{l:{t:'add'}}","parse('x=1/0')","{r:'=',l:V('x'),h:{t:'n',n:1,d:0}}"])
+ for(const id of ['eq-zwei-wege-klammer','quad-zwei-wege-reinquadratisch','inequality-gesperrt-addieren','terms-zwei-wege-gemeinsamer-faktor'])assert.equal(t(`waySolved(wayTask('${id}'),${e})`),false,id+' '+e)
+assert.equal(t("waySolved(undefined,parse('x=1'))"),false)
+
+// Arten eines ganzen Wegs
+const way=(start,...moves)=>{t(`var ws=[{e:parse('${start}'),why:'Start'}]`);for(const [e,op,a] of moves)t(`ws.push({e:parse('${e}'),why:'',warning:false,command9:${op?`{op:'${op}',a:parse('${a}').l}`:'undefined'}})`);const k=t('JSON.stringify(wayKinds(ws))');assert.equal(t('JSON.stringify(wayKinds(JSON.parse(JSON.stringify(ws))))'),k);return JSON.parse(k)}
+assert.deepEqual(way('4(x-3)=28',['4(x-3)/4=28/4','div','4'],['x-3=7'],['x-3+3=7+3','add','3'],['x=10']),['B·','B+'])
+assert.deepEqual(way('x=5',['x*2=5*2','mul','2'],['x*2/2=5*2/2','div','2']),[])
+assert.deepEqual(way('x=5',['x*2=10','mul','2'],['x=5','div','2']),[])
+assert.deepEqual(way('x=5'),[]);assert.equal(t('JSON.stringify(wayKinds([]))'),'[]')
+for(const [op,a,op2,a2] of [['add','3','sub','3'],['sub','3','add','3'],['mul','3','div','3'],['div','3','mul','3'],['add','3','add','-3'],['sub','x','sub','-x'],['add','2x','sub','x+x'],['add','(3)','sub','3'],['mul','3','mul','1/3'],['div','0.5','div','2'],['mul','-2','div','-2'],['mul','sqrt(6)','div','(sqrt(6))'],['mul','sqrt(2)','mul','1/sqrt(2)'],['div','sqrt(8)','mul','2sqrt(2)']])
+ assert.deepEqual(way('x=5',['x=6',op,a],['x=7',op2,a2]),[],[op,a,op2,a2].join(' '))
+for(const [op,a,op2,a2,k] of [['add','3','sub','4','B+'],['add','3','add','3','B+'],['mul','2','div','-2','B·'],['mul','2','mul','2','B·'],['mul','sqrt(2)','div','sqrt(3)','B·']])
+ assert.deepEqual(way('x=5',['x=6',op,a],['x=7',op2,a2]),[k,k],[op,a,op2,a2].join(' '))
+assert.deepEqual(way('x=5',['x+3=8','add','3'],['x*1+3=8','mul','3']),['B+','B·'])
+// Nach dem Streichen entstehen neue Nachbarn
+assert.deepEqual(way('x=5',['x=6','add','1'],['x=7','mul','2'],['x=8','div','2'],['x=9','sub','1']),[])
+// Ausrechnen dazwischen trennt nicht; ein gezähltes G bleibt stehen
+assert.deepEqual(way('x=2+3',['x+1=2+3+1','add','1'],['x+1=6'],['x=5','sub','1']),[])
+assert.deepEqual(way('6x/3=4',['6x/3+1=4+1','add','1'],['2x+1=5'],['2x=4','sub','1']),['G'])
+assert.deepEqual(way('6x/3=4',['2x=4'],['2x+0=4']),['G'])
+// G nach B· zählt nicht, auch wenn die Befehle dazwischen gestrichen sind
+assert.deepEqual(way('6x/3=4',['6x/3*2=8','mul','2'],['6x/3*2+1=9','add','1'],['2x*2+1=9'],['2x*2=8','sub','1']),['B·'])
+// Ein anderer gezählter Schritt trennt
+assert.deepEqual(way('4(x-3)=28',['4(x-3)+1=29','add','1'],['4x-12+1=29'],['4x-12=28','sub','1']),['B+','K','B+'])
+// Echter Ablauf auf dem Blatt
+t("var wk=mathblock('4(x-3)=28',0,0);state.blocks.push(wk);both(wk,'div',N(4));change(wk,parse('x-3=7'),'Kürzen');both(wk,'add',N(3))")
+assert.deepEqual(JSON.parse(t('JSON.stringify(wayKinds(wk.steps))')),['B·','B+'])
+
+// Verschiedene Wege
+assert(t("wayDifferent(['B·','B+'],['K','B+','B·'])"))
+assert(t("wayDifferent(['B·','K','B+'],['B·','B+'])"))
+assert(!t("wayDifferent(['B·','B+','B·'],['B·','B+'])"))
+assert(t("wayDifferent(['B+','B·'],['B·','B+'])"))
+assert(!t("wayDifferent([],[])"))
 console.log('PASS')

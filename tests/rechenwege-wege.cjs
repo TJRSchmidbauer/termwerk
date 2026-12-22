@@ -456,6 +456,8 @@ function overview(){
  const root=()=>{fake('#root').innerHTML='';t("view='ways';routes5.ways()");return fake('#root').innerHTML}
  const cards=h=>h.split('<article class="tile').length-1
  const modal=id=>t(`(()=>{const o=openModal;let a;openModal=(...x)=>a=x;try{wayOpen('${id}')}finally{openModal=o}return a?a[1]+a[2]:''})()`)
+ // Anzeigetexte in Schulschreibweise, nicht in Eingabeschreibweise
+ assert.deepEqual(tasks.flatMap(q=>['title','prompt','hints','lockNote','domain','misconception'].flatMap(k=>[].concat(q[k]??[]).filter(x=>/\^|\*|sqrt/.test(x)).map(x=>q.id+' '+k+': '+x))),[])
  assert(t("menus9.nav['Üben'].some(([l,f])=>l==='Rechenwege'&&f==='ways')"))
 
  // alle 24 Karten, gruppiert, mit Status, Text und Startknopf

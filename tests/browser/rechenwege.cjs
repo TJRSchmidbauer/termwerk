@@ -85,6 +85,10 @@ async function cards(s){
  await s.overview()
  assert.equal(await page.locator('.way-card').count(),24)
  await s.narrow('Übersicht');await s.shot('uebersicht')
+ // jeder Startterm ist ganz zu sehen, nichts ragt aus seinem Feld
+ const cut=await page.locator('.way-start').evaluateAll(list=>list.flatMap(e=>{const r=e.getBoundingClientRect(),out=[...e.querySelectorAll('*')].some(c=>{const b=c.getBoundingClientRect();return b.width&&(b.left<r.left-1||b.right>r.right+1)});return out||e.scrollWidth>e.clientWidth?[e.closest('article').querySelector('h3').textContent+' '+e.scrollWidth+'>'+e.clientWidth]:[]}))
+ assert.deepEqual(cut,[],s.size.name+' abgeschnittene Startterme')
+ if(s.size.width<700){await s.card('Zweimal dieselbe Zahl').scrollIntoViewIfNeeded();await s.shot('karte-startterm');await s.card('Rechnung prüfen: ein Term mit a').scrollIntoViewIfNeeded();await s.shot('karte-term-a')}
  await tap(page.getByRole('button',{name:'Klasse 8',exact:true}))
  const grades=await page.locator('.way-card .pill:nth-child(2)').allTextContents()
  assert(grades.length&&grades.every(g=>g==='Klasse 8'),grades.join())
@@ -141,6 +145,8 @@ async function locked(s){
  await s.start('Ohne Teilen')
  await s.shot('sperre')
  await s.command('div','5');await refused('Befehlsstrich')
+ // auch das Gleichheitszeichen ist Gegenseite (am Handy liegt daneben eine Tauschzone, daher nur mit der Maus)
+ if(s.size.width>=1280){await drag(s,s.block().locator('.current .node[data-path="la"]'),s.block().locator('.current [data-rel]'));await refused('Ziehen auf =')}
  await drag(s,s.block().locator('.current .node[data-path="la"]'),s.block().locator('.current [data-path="h"]'));await refused('Ziehen')
  await page.evaluate(()=>document.querySelector('#toast').textContent='')
  await tap(page.getByRole('button',{name:'Werkzeuge',exact:true}))

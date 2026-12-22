@@ -2716,8 +2716,8 @@ both=function(b,op,a,why){
 // Sperren der Aufgaben „Mit Einschränkung“; unbekannte IDs sperren nichts
 const wayLockText={div:'Gesperrt: Teilen. Du darfst mit dem Kehrbruch malnehmen.',sub:'Gesperrt: Subtrahieren. Was lässt sich durch Addieren erreichen?',add:'Gesperrt: Addieren. Was lässt sich durch Subtrahieren erreichen?',expand:'Gesperrt: Ausmultiplizieren. Lass die Klammer stehen.'}
 const wayLock=b=>wayTask(b?.assignment?.way)?.locked
-// „Plus eine negative Zahl“ ist Subtrahieren und umgekehrt
-function wayNegative(a){const n=num(a);if(n)return n.n<0;const p=poly(a),c=p&&Object.values(p);return !!c&&c.length===1&&c[0].n<0}
+// Plus mit einem negativen Summanden („-2x-3“, „3x-20“) ist auch Subtrahieren und umgekehrt
+function wayNegative(a){const n=num(a);if(n)return n.n<0;const p=poly(a);return !!p&&Object.values(p).some(c=>c.n<0)}
 function wayForbids(b,op,a){const l=wayLock(b);return !!l&&(l===op||(l==='sub'&&op==='add'||l==='add'&&op==='sub')&&wayNegative(a))}
 // Rechenwege rechnen ohne „schnell rechnen“, sonst würde both selbst ausmultiplizieren
 function waySlow(fn){const fast=state.settings.fast;state.settings.fast=false;try{return fn()}finally{state.settings.fast=fast}}
@@ -2734,13 +2734,16 @@ detourBoth=both // across() erkennt daran, dass both nicht für eine Vorschau er
 // Für die Sperre zählen nur Klammern mit Variable, jede einmal: sonst verdeckt (2-1) in der Klammer das Auflösen
 const wayBrackets=a=>[...new Set(waySums(a))].filter(wayVar)
 function wayUnfolds(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),s=wayBrackets(a);return waySum(b)&&s.some(q=>!wayHas(b,q))&&wayBrackets(b).length<s.length}
+// „Zusammenfassen (gesamt)“ verschluckt die Klammer auch ohne Summe im Ergebnis: 6(2x-1)+6 wird 12x
+const wayKeeps=(a,p)=>!!a&&(!!poly(a)&&peq(poly(a),p)||wayKeeps(a.a,p)||wayKeeps(a.b,p))
+function wayFlattens(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),p=poly(a),q=poly(b);return !!p&&!!q&&wayVar(b)&&Object.keys(q).some(k=>k)&&peq(p,q)&&wayBrackets(a).some(s=>!!poly(s)&&!wayKeeps(b,poly(s)))}
 // Eine Klammer als Summe gleicher Klammern zu schreiben ist der Umweg zum Ausmultiplizieren
 // Die Klammer zählt auch dann, wenn sie in der Summe ohne eigenes Klammerzeichen steht
 const wayCount=(a,q)=>!a?0:eq(un(a),q)?1:wayCount(a.a,q)+wayCount(a.b,q)
 function wayRepeats(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y);return un(a)?.t==='mul'&&waySum(b)&&factors(a).some(q=>waySum(q)&&wayCount(b,un(q))>1)}
 const wayChange=change
 change=function(b,e,...args){
- if(wayLock(b)==='expand'){const old=last(b).e;if(['l','h'].some(k=>[wayExpands,wayUnfolds,wayRepeats].some(f=>f(old[k],e[k]))))throw Error(wayLockText.expand)}
+ if(wayLock(b)==='expand'){const old=last(b).e;if(['l','h'].some(k=>[wayExpands,wayUnfolds,wayRepeats,wayFlattens].some(f=>f(old[k],e[k]))))throw Error(wayLockText.expand)}
  return wayChange(b,e,...args)
 }
 // Eine gesperrte Operation ist weder Ziel beim Ziehen noch Eintrag im Auswahlmenü
@@ -2810,7 +2813,7 @@ function wayKind(before,after,step){
  if(op==='mul'||op==='div')return 'B·'
  if(step?.why?.startsWith('Quadratwurzel'))return 'W'
  const sides=['l','h']
- if(sides.some(k=>[wayExpands,wayUnfolds,wayRepeats,wayOpensMinus].some(f=>f(before[k],after[k]))))return 'K'
+ if(sides.some(k=>[wayExpands,wayUnfolds,wayRepeats,wayFlattens,wayOpensMinus].some(f=>f(before[k],after[k]))))return 'K'
  // F nur, wenn die neue Klammer eine Variable enthält: (2+3)x ist bloßes Zusammenfassen
  if(sides.some(k=>(wayExpands(after[k],before[k])||wayFactorsOut(before[k],after[k]))&&waySums(after[k]).some(q=>wayVar(q)&&!wayHas(before[k],q))))return 'F'
  // G nur, wenn sich im kleinsten geänderten Teil die Brüche ändern und dieser vorher keine Summe war

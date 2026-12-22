@@ -1,0 +1,266 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),{spawn}=require('child_process')
+const PARTS=4,part=process.argv[2]===undefined?null:+process.argv[2]
+const h=fs.readFileSync('index.html','utf8');let script=h.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/render\(\);save\(\);\s*$/,'');
+const store=new Map();let elements={};const fake=(sel)=>elements[sel]??=( {remove(){},insertAdjacentHTML(){},options:[],dataset:{},addEventListener(){},innerHTML:'',value:'',textContent:'',style:{},hidden:false,classList:{add(){},remove(){},toggle(){}},querySelector(){return fake('child')},insertBefore(){},setAttribute(){},getContext(){return new Proxy({},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)})}});
+let signs=[]
+const ctx={innerWidth:1000,window:{addEventListener(){}},console,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>{store.set(k,String(v))}},document:{head:{append(){}},querySelector:fake,querySelectorAll:s=>s==='[data-sign]'?signs:[],addEventListener(){},body:fake('body'),createElement:()=>fake('new')},setTimeout:()=>0,clearTimeout(){}};vm.createContext(ctx);vm.runInContext(script,ctx);const t=s=>vm.runInContext(s,ctx);
+// Meldungen mitschreiben, ohne die Lernspur-Kette zu umgehen: nur der Toast wird gelesen
+t("render=()=>{};save=()=>{};closeModal=()=>{};openModal=(title,desc,html,ok)=>{ok&&ok()};state.settings.autoFlip=true;state.settings.fast=false")
+const toast=()=>fake('#toast').textContent,hush=()=>{fake('#toast').textContent=''}
+
+// Befehlsfolge je Musterweg; bei der Fehlersuche ab der letzten richtigen Zeile
+const commands={
+ 'eq-zwei-wege-klammer':[['div 4','add 3'],['add 12','div 4']],
+ 'eq-zwei-wege-halbe-drittel':[['mul 6','sub 2x','add 6'],['add 1','sub x/3','mul 6']],
+ 'terms-zwei-wege-gemeinsamer-faktor':[[],[]],
+ 'percent-zwei-wege-gutschein':[['div 0.8','add 10'],['add 8','div 0.8']],
+ 'eq-gesperrt-teilen':[['mul 1/5','sub 2']],
+ 'eq-gesperrt-subtrahieren':[['add 3x','div 5']],
+ 'eq-gesperrt-ausmultiplizieren':[['div 6','add 1','div 2']],
+ 'eq-fehler-minus-vor-klammer':[['add x','sub 2','div 4']],
+ 'eq-fehler-zahl-wegschaffen':[['add 5','div 4']],
+ 'terms-fehler-halb-ausmultipliziert':[[]],
+ 'frac-zwei-wege-nenner':[['mul x-2','add 6','div 3'],['div 3','mul x-2','add 2']],
+ 'inequality-zwei-wege-negativer-faktor':[['sub 8','div -2'],['div -2','add 4']],
+ 'rational-gesperrt-ausmultiplizieren':[['add 3','mul x+1','div 3','sub 1']],
+ 'inequality-gesperrt-addieren':[['sub x','sub 7','div -4']],
+ 'inequality-gesperrt-subtrahieren':[['add 5x','add 1','div 3']],
+ 'frac-fehler-rechte-seite':[['mul 3x','sub x','div 2']],
+ 'inequality-fehler-zeichen':[['div -6']],
+ 'quad-zwei-wege-reinquadratisch':[['add 18','div 2'],['div 2','add 9']],
+ 'quad-gesperrt-teilen':[['add 100','mul 1/4']],
+ 'root-gesperrt-ausmultiplizieren':[['div sqrt(6)','add 2']],
+ 'quad-gesperrt-klammer':[['div 3','add 1']],
+ 'quad-fehler-binom-mittelglied':[['sub x^2','sub 16','div 8']],
+ 'root-fehler-summe-unter-wurzel':[[]],
+ 'quad-fehler-wurzel-gliedweise':[['sub 9']]
+}
+
+// Sonderzüge, die nur ein bestimmter Musterweg braucht (Nummer des Wegs ab 0)
+const extra={'terms-zwei-wege-gemeinsamer-faktor':{1:'^Ausklam'},'frac-zwei-wege-nenner':{1:'^\\d+·\\d+$'}}
+// Minusklammern löst die App erst beim Zusammenfassen auf. Diese Zeilen des Musterwegs gibt es so nicht:
+// hier steht, was stattdessen auf dem Blatt erscheint (null: die Zeile wird übersprungen)
+const shown={
+ 'eq-fehler-minus-vor-klammer':{'10-x+4=3x+2':null},
+ 'terms-zwei-wege-gemeinsamer-faktor':{'14x+35-7x-7':'14x+35-(7x+7)'}
+}
+
+// Vergleich mit den Zeilen des Musterwegs: nur die Reihenfolge von Summanden und Faktoren ist egal
+// Nur überflüssige Klammern (nach Plus) fallen weg, Minusklammern bleiben. Gleiche Schreibweise heißt dabei auch: x/6 und 1/6·x, -(4x) und -4·x
+t(`var summands=(a,sg)=>{const y=un(a);if(sg>0&&y.t==='add')return [...summands(y.a,1),...summands(y.b,1)];if(sg>0&&y.t==='sub')return [...summands(y.a,1),...summands(y.b,-1)];return [{a,sg}]}
+var tk=a=>{a=un(a);if(!a)return '';
+ if(['add','sub'].includes(a.t))return '('+summands(a,1).map(x=>{const s=tk(x.a),m=s.startsWith('-');return (x.sg<0!==m?'-':'+')+(m?s.slice(1):s)}).sort().join(' ')+')'
+ let sg=1;const fs=[],collect=a=>{a=un(a)
+  if(a.t==='neg'){sg=-sg;collect(a.a)}
+  else if(a.t==='mul'){collect(a.a);collect(a.b)}
+  else if(a.t==='div'&&num(a.b)&&num(a.b).n&&!['add','sub'].includes(un(a.a).t)){const n=num(a.b);collect(a.a);collect(N(n.d,n.n))}
+  else if(a.t==='n'){if(a.n<0)sg=-sg;if(Math.abs(a.n)!==a.d)fs.push(Math.abs(a.n)+'/'+a.d)}
+  else fs.push(a.t==='v'?a.v:['add','sub'].includes(a.t)?tk(a):a.t+'{'+tk(a.a)+(a.b?','+tk(a.b):'')+'}')}
+ collect(a)
+ return (sg<0?'-':'')+(fs.length>1?'['+fs.sort().join('*')+']':fs[0]||'1/1')}
+var tkey=e=>tk(e.l)+(e.r||'')+(e.r?tk(e.h):'')
+var tmatch=(e,to)=>tkey(e)===tkey(to)||to.r==='='&&e.r==='='&&tkey({r:'=',l:e.h,h:e.l})===tkey(to)
+var tpaths=e=>{const out=[],walk=(a,p)=>{if(!a)return;out.push(p);walk(a.a,p+'a');walk(a.b,p+'b')};walk(e.l,'l');if(e.r)walk(e.h,'h');return out}
+// Blattschritte, die an diesem Term möglich sind; „last“: nach der letzten Zeile nur Berechnen und Zusammenziehen
+var tmoves=(e,last,extra)=>{const out=[]
+ for(const p of tpaths(e)){
+  let ops=[];try{ops=operations(e,p)}catch{}
+  ops.forEach((o,i)=>{if(o.e&&(last?/^Berechnen/:/^(Berechnen|Ausmultipl|Doppelbruch)/).test(o.label)||!last&&extra&&new RegExp(extra).test(o.label))out.push(['op',p,i,o.label])})
+  const a=get(e,p);let units=[];try{if(['add','sub'].includes(a.t))units=wholeTermsWithPaths(a,p);else if(a.t==='mul')units=factors10(a,p)}catch{}
+  for(const u of units)for(const v of units)if(u!==v)out.push(['drag',u.p,v.p])
+  if(a.t==='div')try{for(const u of fractionFactors10(a.a,p+'a'))for(const v of fractionFactors10(a.b,p+'b'))if(eq(un(u.a),un(v.a)))out.push(['drag',u.p,v.p])}catch{}
+ }
+ return out}
+// Ein Zug auf dem echten Block; liefert die neuen Schritte oder null
+var tapply=(b,steps,m)=>{b.steps=steps.slice();state.blocks=[b];active=b.id;undo=[];redo=[]
+ try{
+  if(m[0]==='op'){selected={id:b.id,path:m[1]};runOp(m[2])}
+  else if(m[0]==='drag')tryDrop({id:b.id,path:m[1]},{id:b.id,path:m[2],zone10:'center'})
+  else if(m[0]==='root')rootCases(b)
+  else both(b,m[1],parse(m[2]).l)
+ }catch{}
+ return b.steps.length>steps.length?b.steps:null}`)
+
+t(`var troute=(id,lines,cmds,extra)=>{
+ const task=wayTask(id),b=wayBlock(task,lines[0]),goals=lines.slice(1).map(s=>parse(s))
+ const start=b.steps
+ const queue=[{steps:start,g:0,c:0,moves:[]}],seen=new Set
+ let count=0
+ while(queue.length){
+  // zuerst die Stände, die am weitesten sind, dann die kurzen
+  let best=0;for(let i=1;i<queue.length;i++)if(queue[i].rank<queue[best].rank)best=i
+  const s=queue.splice(best,1)[0]
+  if(++count>1500)return {error:'Suchgrenze erreicht bei Zeile '+s.g}
+  const e=last({steps:s.steps}).e,done=s.g===goals.length&&s.c===cmds.length
+  if(done&&waySolved(task,e))return {moves:s.moves,steps:s.steps}
+  const list=tmoves(e,done,extra)
+  if(s.c<cmds.length){const i=cmds[s.c].indexOf(' ');list.push(['cmd',cmds[s.c].slice(0,i),cmds[s.c].slice(i+1)])}
+  if(s.g<goals.length&&/±/.test(lines[s.g+1]))list.push(['root'])
+  for(const m of list){
+   const steps=tapply(b,s.steps,m);if(!steps)continue
+   const now=last(b).e
+   let g=s.g,c=s.c+(m[0]==='cmd'?1:0)
+   if(g<goals.length&&(/±/.test(lines[g+1])?m[0]==='root':tmatch(now,goals[g])))g++
+   const key=g+' '+c+' '+estr(now);if(seen.has(key))continue;seen.add(key)
+   queue.push({steps,g,c,moves:[...s.moves,m],rank:-g*1000+estr(now).length+s.moves.length})
+  }
+ }
+ return {error:'nicht erreichbar; weitester Stand: '+Math.max(0,...[...seen].map(k=>+k.split(' ')[0]))+' von '+goals.length+' Zeilen'}
+}`)
+
+const tasks=JSON.parse(t('JSON.stringify(wayTasks)'))
+function routes(){
+ let failed=0
+ tasks.forEach((q,i)=>{
+  if(i%PARTS!==part)return
+  const list=(q.routes||[[q.lines[q.wrongIndex-1],...q.correction]]).map(r=>r.map(line=>shown[q.id]&&line in shown[q.id]?shown[q.id][line]:line).filter(Boolean))
+  const kinds=list.map((lines,w)=>{
+   const r=JSON.parse(t(`(()=>{const r=troute(${JSON.stringify(q.id)},${JSON.stringify(lines)},${JSON.stringify(commands[q.id][w])},${JSON.stringify(extra[q.id]?.[w]||'')});return JSON.stringify(r.error?r:{moves:r.moves,text:r.steps.map(s=>estr(s.e)),kinds:wayKinds(r.steps),solved:waySolved(wayTask(${JSON.stringify(q.id)}),last(r).e),fast:state.settings.fast})})()`))
+   if(r.error||!r.solved||r.fast){failed++;console.log('OFFEN',q.id,w+1,r.error||'nicht gelöst');return null}
+   console.log('ok',q.id,w+1,r.text.join('  →  '),'  ['+r.moves.map(m=>m[0]==='cmd'?m[1]+' '+m[2]:m[0]==='op'?m[3]:m[0]==='drag'?'Ziehen':'Wurzelfälle').join(', ')+']',JSON.stringify(r.kinds))
+   return r.kinds
+  })
+  if(q.format==='zwei-wege'&&kinds.every(Boolean)&&!t(`wayDifferent(${JSON.stringify(kinds[0])},${JSON.stringify(kinds[1])})`)){failed++;console.log('GLEICHER WEG',q.id,JSON.stringify(kinds))}
+ })
+ process.exitCode=failed?1:0
+}
+
+function locks(){
+ const text={div:'Gesperrt: Teilen. Du darfst mit dem Kehrbruch malnehmen.',sub:'Gesperrt: Subtrahieren. Was lässt sich durch Addieren erreichen?',add:'Gesperrt: Addieren. Was lässt sich durch Subtrahieren erreichen?',expand:'Gesperrt: Ausmultiplizieren. Lass die Klammer stehen.'}
+ const block=(id,start)=>t(`var b=wayBlock(wayTask('${id}')${start?`,'${start}'`:''});state.blocks=[b];active=b.id;selected=null`)
+ const length=()=>t('b.steps.length')
+ // Fehler dürfen geworfen oder als Meldung gezeigt werden
+ const message=code=>{hush();try{t(code)}catch(e){return e.message}return toast()}
+ const blocked=(id,code,start)=>{block(id,start);const lock=tasks.find(q=>q.id===id).locked;assert.equal(message(code),text[lock],id+' '+code);assert.equal(length(),1,id+' '+code)}
+ const free=(id,code,start)=>{block(id,start);const m=message(code);assert.equal(length(),2,id+' '+code+' '+m)}
+
+ assert.deepEqual(JSON.parse(t("JSON.stringify(wayBlock(wayTask('eq-gesperrt-teilen')).assignment)")),{title:'Ohne Teilen',help:'Welche andere Rechenart kann einen Faktor rückgängig machen?',allowed:['add','sub','mul','reduce'],way:'eq-gesperrt-teilen'})
+ assert.equal(t("wayBlock(wayTask('eq-gesperrt-ausmultiplizieren')).assignment.allowed.length"),5)
+ assert.equal(t("estr(wayBlock(wayTask('eq-fehler-zahl-wegschaffen'),parse('4x-5=11')).steps[0].e)"),'4·x - 5 = 11')
+
+ blocked('eq-gesperrt-teilen',"both(b,'div',N(5))")
+ blocked('eq-gesperrt-subtrahieren',"both(b,'sub',parse('2x').l)")
+ blocked('eq-gesperrt-subtrahieren',"both(b,'add',parse('-2x').l)")
+ blocked('eq-gesperrt-subtrahieren',"both(b,'add',U('group',N(-2)))")
+ blocked('inequality-gesperrt-addieren',"both(b,'sub',parse('-3x').l)")
+ blocked('inequality-gesperrt-addieren',"both(b,'add',parse('3x').l)")
+ blocked('eq-gesperrt-ausmultiplizieren',"change(b,parse('12x-6=30'),'Ausmultiplizieren / zerlegen')")
+ blocked('eq-gesperrt-teilen',"tryDrop({id:b.id,path:'la'},{id:b.id,rel:true,side:'h'})")
+ blocked('rational-gesperrt-ausmultiplizieren',"change(b,parse('3x+3=12'),'x')",'3(x+1)=12')
+ // Über das Menü, auf der rechten Seite und mit „schnell rechnen“
+ const run=(path,label)=>`selected={id:b.id,path:'${path}'};runOp(operations(last(b).e,'${path}').findIndex(o=>o.label.startsWith('${label}')))`
+ blocked('eq-gesperrt-ausmultiplizieren',run('l','Ausmultiplizieren'))
+ blocked('quad-gesperrt-klammer',run('l','Ausmultiplizieren'))
+ blocked('root-gesperrt-ausmultiplizieren',run('l','Ausmultiplizieren'))
+ blocked('eq-gesperrt-ausmultiplizieren',run('h','Ausmultiplizieren'),'30=6(2x-1)')
+ // Umweg: erst als Summe gleicher Klammern schreiben, dann zusammenfassen
+ blocked('eq-gesperrt-ausmultiplizieren',run('l','Als Summe schreiben'))
+
+ // Umweg: erst eine Zahl in der Klammer zerlegen, dann ausmultiplizieren
+ for(const [id,start,next] of [['eq-gesperrt-ausmultiplizieren','6(2x-(2-1))=30','6*2x-6(2-1)=30'],['eq-gesperrt-ausmultiplizieren','6((1+1)x-1)=30','6(1+1)x-6*1=30'],['quad-gesperrt-klammer','3((0-1)+x^2)=45','3(0-1)+3x^2=45'],['root-gesperrt-ausmultiplizieren','sqrt(6)(x-(3-1))=3sqrt(6)','sqrt(6)x-sqrt(6)(3-1)=3sqrt(6)']])
+  blocked(id,`change(b,parse('${next}'),'x')`,start)
+
+ // Auch wenn die Klammer in der Summe ohne Klammerzeichen steht (nach „Als Summe schreiben“)
+ block('quad-gesperrt-klammer')
+ t("var tq=U('group',parse('x^2-1').l).a;b.steps=[{e:{r:'=',l:B('mul',N(3),tq),h:N(45)},why:'Start'}]")
+ assert.equal(message(run('l','Als Summe schreiben')),text.expand);assert.equal(length(),1)
+
+ free('eq-gesperrt-teilen',"both(b,'mul',parse('1/5').l)")
+ free('eq-gesperrt-teilen',"both(b,'sub',N(2))")
+ free('eq-gesperrt-subtrahieren',"both(b,'add',parse('3x').l)")
+ free('inequality-gesperrt-addieren',"both(b,'sub',parse('x').l)")
+ free('inequality-gesperrt-addieren',"both(b,'div',N(-1))")
+ free('eq-gesperrt-ausmultiplizieren',"state.settings.fast=true;both(b,'div',N(6))")
+ assert.equal(t('state.settings.fast'),true)
+ free('eq-gesperrt-ausmultiplizieren',"both(b,'add',N(6))")
+ assert.equal(t('estr(last(b).e)'),'6·(2·x - 1) + 6 = 30 + 6')
+ // Durch den Faktor teilen und kürzen bleibt frei
+ free('quad-gesperrt-klammer',run('l','Berechnen'),'3(x^2-1)/3=45/3')
+ free('root-gesperrt-ausmultiplizieren',"both(b,'div',parse('sqrt(6)').l)")
+
+ // Vorschau: gesperrte Befehle sind kein Ziel, nichts stürzt ab
+ t('state.settings.fast=false')
+ const preview=(id,op,a)=>{block(id);return t(`preview9({id:b.id},'${op}',parse('${a}').l)`)}
+ assert.equal(preview('eq-gesperrt-teilen','div','5'),undefined)
+ assert.equal(preview('eq-gesperrt-subtrahieren','add','-2x'),undefined)
+ assert.equal(preview('inequality-gesperrt-addieren','sub','-3x'),undefined)
+ assert(preview('eq-gesperrt-teilen','mul','1/5'))
+ t('state.settings.fast=true')
+ assert.equal(preview('eq-gesperrt-ausmultiplizieren','div','6'),'| : 6  →  6·(2·x - 1)/6 = 30/6')
+ assert.equal(t('state.settings.fast'),true)
+ t('state.settings.fast=false')
+ block('eq-gesperrt-ausmultiplizieren')
+ t("globalThis.twPreview=true");t(run('l','Als Summe schreiben'));t("globalThis.twPreview=false")
+ // Ziehvorschau auf die Gegenseite (snap): Gesperrtes wird nicht angekündigt, Erlaubtes schon
+ const hover=(id,path,start)=>{block(id,start);return t(`(()=>{const d={id:b.id,path:'${path}',ghost:{textContent:''}};const tgt={dataset:{},hasAttribute:a=>a==='data-rel',classList:{add(){},remove(){}},closest:s=>s==='.current'?{}:s==='.block'?{dataset:{id:b.id}}:s==='[data-side]'?{dataset:{side:'h'}}:null};globalThis.twPreview=true;try{snap(d,tgt)}finally{globalThis.twPreview=false}return d.ghost.textContent})()`)}
+ assert(!hover('eq-gesperrt-teilen','la').startsWith('→'),hover('eq-gesperrt-teilen','la'))
+ assert(!hover('eq-gesperrt-subtrahieren','h').startsWith('→'),hover('eq-gesperrt-subtrahieren','h'))
+ assert(hover('eq-gesperrt-subtrahieren','lb').startsWith('→'))
+ assert(!hover('inequality-gesperrt-addieren','lb').startsWith('→'),hover('inequality-gesperrt-addieren','lb'))
+ assert(hover('eq-gesperrt-teilen','lb','x+5=7').startsWith('→'))
+ assert.equal(length(),1)
+ // Das Auswahlmenü bietet nichts Gesperrtes an
+ for(const [id,path] of [['eq-gesperrt-teilen','laa'],['eq-gesperrt-subtrahieren','lb'],['inequality-gesperrt-addieren','lbb']]){
+  block(id)
+  const ops=JSON.parse(t(`JSON.stringify(detourData(b,'${path}').map(c=>[c.op,str(c.part)]))`))
+  assert(ops.every(([op,a])=>!t(`wayForbids(b,'${op}',parse('${a}').l)`)),id+' '+JSON.stringify(ops))
+ }
+ assert.equal(t('both===detourBoth'),true)
+
+ // Keine Fehlerspur für gesperrte Schritte, „schnell rechnen“ bleibt wie vorher
+ for(const fast of [false,true]){
+  t(`state.settings.fast=${fast};view='board'`)
+  for(const [id,code] of [['eq-gesperrt-teilen',"both(b,'div',N(5))"],['eq-gesperrt-ausmultiplizieren',"change(b,parse('12x-6=30'),'Ausmultiplizieren / zerlegen')"]]){
+   block(id);const n=t('twRecords().filter(r=>r.event===1).length')
+   hush();t(`attempt(()=>${code})`)
+   assert(toast().startsWith('Gesperrt:'),toast())
+   assert.equal(t('twRecords().filter(r=>r.event===1).length'),n,id)
+   assert.equal(t('state.settings.fast'),fast)
+   // andere Fehler werden weiter gezählt
+   t("msg('Etwas anderes',true)");assert.equal(t('twRecords().filter(r=>r.event===1).length'),n+1)
+  }
+ }
+ // Zeichenauswahl ohne autoFlip: auch nach dem Klick ohne „schnell rechnen“
+ t("state.settings.autoFlip=false;state.settings.fast=true")
+ signs=[{dataset:{sign:'>'},onclick:null}]
+ block('inequality-zwei-wege-negativer-faktor')
+ t("var tsign=openModal;openModal=()=>{};both(b,'div',N(-2));openModal=tsign")
+ assert.equal(length(),1);signs[0].onclick()
+ assert.equal(t('estr(last(b).e)'),'-2·(x - 4)/-2 > 6/-2')
+ assert.equal(t('state.settings.fast'),true)
+ signs=[];t("state.settings.autoFlip=true;state.settings.fast=false")
+
+ // Unbekannte Aufgabe: keine Sperre, kein Fehler, keine Zielanzeige
+ t("var b=mathblock('5(x+2)=45');b.assignment={title:'Alt',help:'h',allowed:['add','sub','mul','div','reduce'],way:'gibt-es-nicht'};state.blocks=[b];active=b.id")
+ hush();t("both(b,'div',N(5))");assert.equal(length(),2);assert(!toast().startsWith('Gesperrt'))
+ t("change(b,parse('5x+10=45'),'x')");assert.equal(length(),3)
+ assert(!/Ziel/.test(t('blockHTML(b)')))
+ // Rechenwege-Block: keine Zielanzeige
+ block('eq-gesperrt-teilen');assert(!/Ziel/.test(t('blockHTML(b)')));assert(t('blockHTML(b)').includes('Ohne Teilen'))
+
+ // Lehrkraft-Aufgabe: wie bisher
+ t("var b=mathblock('2x+1=5');b.assignment={title:'T',help:'H',goal:'x=2',allowed:['sub','div','reduce']};state.blocks=[b];active=b.id")
+ assert(t('blockHTML(b)').includes('<div class="hint"><b>T</b> · Ziel x=2<details><summary>Hinweis</summary>H</details></div></article>'))
+ assert.equal(message("both(b,'add',N(1))"),'Diese Operation ist für die Aufgabe gesperrt.')
+ t("both(b,'sub',N(1));change(b,parse('2x=4'),'x');both(b,'div',N(2))");hush();t("change(b,parse('x=2'),'x')")
+ assert.equal(toast(),'Ziel erreicht! Erkläre deinen Lösungsweg.')
+ assert(t('blockHTML(b)').includes('<b>T</b> · Ziel erreicht<details>'))
+ // Lehrkraft-Aufgabe darf ausmultiplizieren und behält „schnell rechnen“
+ t("var b=mathblock('6(2x-1)=30');b.assignment={title:'T',help:'H',goal:'x=3',allowed:['add','sub','mul','div','reduce']};state.blocks=[b];state.settings.fast=true;both(b,'add',parse('-6').l)")
+ assert.equal(t('estr(last(b).e)'),'12·x - 12 = 24');t('state.settings.fast=false')
+}
+
+if(part!==null)routes()
+else{
+ locks()
+ Promise.all(Array.from({length:PARTS},(_,i)=>new Promise(done=>{
+  const child=spawn(process.execPath,[__filename,String(i)],{stdio:['ignore','pipe','pipe']});let out=''
+  child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>out+=d)
+  child.on('close',code=>done({code,out}))
+ }))).then(results=>{
+  for(const r of results)process.stdout.write(r.out)
+  const lines=results.flatMap(r=>r.out.split('\n')).filter(l=>l.startsWith('ok '))
+  if(results.some(r=>r.code!==0)||lines.length!==tasks.reduce((n,q)=>n+(q.routes?.length||1),0)){console.log('FAIL');process.exit(1)}
+  console.log('PASS')
+ })
+}

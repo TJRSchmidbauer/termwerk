@@ -1045,11 +1045,11 @@ let counts=new Map;for(let {topic,event} of twRecords()){let v=counts.get(topic)
 $('#root').innerHTML=`<section class="viewpage"><h1>Unterricht</h1><p>Eigene Aufgaben und Lernspuren auf diesem Gerät</p><div class="grid"><article class="tile"><h3>${i<0?'Aufgabe erstellen':'Aufgabe bearbeiten'}</h3><form id="maker" class="maker">${['Titel','Jahrgang','Startterm','Zielterm','Hinweis'].map((l,j)=>'<label>'+l+'<input required name="'+j+'" value="'+esc(q[['title','grade','start','goal','help'][j]])+'"></label>').join('')}<fieldset><legend>Erlaubte Schritte</legend>${['add','sub','mul','div','reduce'].map((k,j)=>'<label><input type="checkbox" name="ops" value="'+k+'" '+(q.allowed.includes(k)?'checked':'')+'> '+['Addieren','Subtrahieren','Multiplizieren','Dividieren','Vereinfachen und Umformen'][j]+'</label>').join('')}</fieldset><button class="primary">Aufgabe speichern</button></form></article><article class="tile"><h3>Meine Aufgaben</h3>${(state.custom||[]).map((a,j)=>'<p><b>'+esc(a.grade+' · '+a.title)+'</b></p>'+formula(parse(a.start))+btn('Starten','twStart('+j+')')+btn('Bearbeiten','twTeacher('+j+')')).join('')||'<p>Erstelle links deine erste Aufgabe.</p>'}<p>Der JSON-Export im Dateimenü enthält auch eigene Aufgaben und Lernspuren.</p></article></div><h2>Lernspuren</h2><p>Letzte 500 Ereignisse auf diesem Gerät. Abgelehnte Schritte können auch Bedienfehler sein. Die Zahlen sind keine Leistungsbewertung.</p><div style="overflow:auto"><table class="vtable"><tr><th>Thema</th><th>Schritte / Treffer</th><th>Abgelehnt / erneut</th><th>Hilfen</th></tr>${[...counts].map(([k,v])=>'<tr><th>'+esc(k)+'</th>'+v.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</table></div>${btn('Lernspuren löschen','if(confirm("Lokale Lernspuren löschen?")){state.records=[];save();twTeacher()}')}</section>`
 $('#maker').onsubmit=ev=>{ev.preventDefault();attempt(()=>{let f=new FormData(ev.target),[title,grade,start,goal,help]=[0,1,2,3,4].map(n=>f.get(String(n)).trim()),allowed=f.getAll('ops');let a=safe(parse(start)),b=safe(parse(goal));if(!allowed.length||eq(a,b)||!equivalent(a,b))throw Error('Wähle mindestens eine Regel und zwei verschiedene, nachweislich äquivalente Ausdrücke.');state.custom??=[];state.custom[i<0?state.custom.length:i]={title,grade,start,goal,help,allowed};save();twTeacher();msg('Gespeichert. Prüfe den Lösungsweg mit den gewählten Regeln.')})}}
 function twStart(i){let q=state.custom[i],b=mathblock(q.start,placement().x,32);checkpoint();b.assignment=clone(q);state.blocks.push(b);active=b.id;go('board');scrollActive();save()}
-const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b> · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(q.goal.replaceAll('*','·')))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
+const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b>'+(q.way?'':' · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(q.goal.replaceAll('*','·'))))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
 let twTopic=b=>b?.subject||b?.assignment?.title||({div:'Brüche',mul:'Produkte',pow:'Potenzen',add:'Summen',sub:'Differenzen'}[b?.steps?.[0]?.e.l.t]||'Terme')
 let twBoth=both,twChange=change,twMsg=msg,twHint=nextHint;
 both=function(b,op,...args){if(b.assignment&&!b.assignment.allowed.includes(op))throw Error('Diese Operation ist für die Aufgabe gesperrt.');return twBoth(b,op,...args)}
-change=function(b,e,why,w){if(b.assignment&&(w||/manuell|Einsetzen|Aufgabenvariante/i.test(why)||(!b.assignment.allowed.includes('reduce')&&!/beide|beiden|Gegenoperation/i.test(why))))throw Error('Dieser Schritt ist für die Aufgabe gesperrt.');let n=b.steps.length;twChange(b,e,why,w);if(b.steps.length>n){twLog(twTopic(b),0);if(b.assignment&&eq(e,parse(b.assignment.goal)))msg('Ziel erreicht! Erkläre deinen Lösungsweg.')} }
+change=function(b,e,why,w){if(b.assignment&&(w||/manuell|Einsetzen|Aufgabenvariante/i.test(why)||(!b.assignment.allowed.includes('reduce')&&!/beide|beiden|Gegenoperation/i.test(why))))throw Error('Dieser Schritt ist für die Aufgabe gesperrt.');let n=b.steps.length;twChange(b,e,why,w);if(b.steps.length>n){twLog(twTopic(b),0);if(b.assignment&&!b.assignment.way&&eq(e,parse(b.assignment.goal)))msg('Ziel erreicht! Erkläre deinen Lösungsweg.')} }
 msg=function(t,err){if(err&&view==='board')twLog(twTopic(find(active)),1);twMsg(t,err)}
 nextHint=function(){twLog(twTopic(find(active)),2);twHint()}
 const twPatterns={'0':'203040 502020 805040 508020 203040','1':'26 51 59','2':'13 31 71 83 75 19 89','3':'11 81 45 75 87 69 29 18','4':'61 17 97/71 79','5':'81 21 15 55 86 78 49 18','6':'81 42 15 18 39 79 87 65 35 17','7':'11 91 39','8':'54 21 11 33 77 89 29 17 54 83 71 31','9':'75 35 12 31 71 85 69 39','+':'15 95/51 59','-':'15 95','=':'13 93/17 97','x':'11 99/91 19','/':'91 19','(':'81 43 35 47 89',')':'21 63 75 67 29','<':'91 15 99','>':'11 95 19'}
@@ -2713,7 +2713,55 @@ both=function(b,op,a,why){
  mark9(f,op,a)
  change(b,f,why||'Auf beiden Seiten '+(op==='mul'?'multiplizieren':'dividieren')+' ('+str(a)+')')
 }
+// Sperren der Aufgaben „Mit Einschränkung“; unbekannte IDs sperren nichts
+const wayLockText={div:'Gesperrt: Teilen. Du darfst mit dem Kehrbruch malnehmen.',sub:'Gesperrt: Subtrahieren. Was lässt sich durch Addieren erreichen?',add:'Gesperrt: Addieren. Was lässt sich durch Subtrahieren erreichen?',expand:'Gesperrt: Ausmultiplizieren. Lass die Klammer stehen.'}
+const wayLock=b=>wayTask(b?.assignment?.way)?.locked
+// „Plus eine negative Zahl“ ist Subtrahieren und umgekehrt
+function wayNegative(a){const n=num(a);if(n)return n.n<0;const p=poly(a),c=p&&Object.values(p);return !!c&&c.length===1&&c[0].n<0}
+function wayForbids(b,op,a){const l=wayLock(b);return !!l&&(l===op||(l==='sub'&&op==='add'||l==='add'&&op==='sub')&&wayNegative(a))}
+// Rechenwege rechnen ohne „schnell rechnen“, sonst würde both selbst ausmultiplizieren
+function waySlow(fn){const fast=state.settings.fast;state.settings.fast=false;try{return fn()}finally{state.settings.fast=fast}}
+const wayLockedBoth=both
+both=function(b,op,a,why){
+ if(!wayTask(b.assignment?.way))return wayLockedBoth(b,op,a,why)
+ if(wayForbids(b,op,a))throw Error(wayLockText[wayLock(b)])
+ const choose=state.settings.fast
+ waySlow(()=>wayLockedBoth(b,op,a,why))
+ // Die Zeichenauswahl rechnet erst beim Klick weiter
+ if(choose)document.querySelectorAll('[data-sign]').forEach(x=>{const pick=x.onclick;x.onclick=()=>waySlow(()=>attempt(pick))})
+}
 detourBoth=both // across() erkennt daran, dass both nicht für eine Vorschau ersetzt ist
+// Für die Sperre zählen nur Klammern mit Variable, jede einmal: sonst verdeckt (2-1) in der Klammer das Auflösen
+const wayBrackets=a=>[...new Set(waySums(a))].filter(wayVar)
+function wayUnfolds(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),s=wayBrackets(a);return waySum(b)&&s.some(q=>!wayHas(b,q))&&wayBrackets(b).length<s.length}
+// Eine Klammer als Summe gleicher Klammern zu schreiben ist der Umweg zum Ausmultiplizieren
+// Die Klammer zählt auch dann, wenn sie in der Summe ohne eigenes Klammerzeichen steht
+const wayCount=(a,q)=>!a?0:eq(un(a),q)?1:wayCount(a.a,q)+wayCount(a.b,q)
+function wayRepeats(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y);return un(a)?.t==='mul'&&waySum(b)&&factors(a).some(q=>waySum(q)&&wayCount(b,un(q))>1)}
+const wayChange=change
+change=function(b,e,...args){
+ if(wayLock(b)==='expand'){const old=last(b).e;if(['l','h'].some(k=>[wayExpands,wayUnfolds,wayRepeats].some(f=>f(old[k],e[k]))))throw Error(wayLockText.expand)}
+ return wayChange(b,e,...args)
+}
+// Eine gesperrte Operation ist weder Ziel beim Ziehen noch Eintrag im Auswahlmenü
+const wayPreview9=preview9
+preview9=function(d,op,a=part9(d)){
+ const b=find(d.id)
+ if(!wayTask(b.assignment?.way))return wayPreview9(d,op,a)
+ if(!wayForbids(b,op,a))return waySlow(()=>wayPreview9(d,op,a))
+}
+const wayDetour=detourData
+detourData=function(b,path){return wayDetour(b,path).filter(c=>!wayForbids(b,c.op,c.part))}
+// Der Hinweis auf eine Sperre ist kein Fehler in den Lernspuren
+const wayMsg=msg
+msg=function(text,err){wayMsg(text,err&&!String(text).startsWith('Gesperrt:'))}
+// Aufgabe als Block; start ersetzt die Ausgangszeile (Fehlersuche)
+function wayBlock(task,start){
+ const b=mathblock(task.start,placement().x,32)
+ if(start)b.steps=[{e:safe(typeof start==='string'?parse(start):clone(start)),why:'Start'}]
+ b.assignment={title:task.title,help:task.hints[0],allowed:['add','sub','mul','div','reduce'].filter(op=>op!==task.locked),way:task.id}
+ return b
+}
 
 // Art eines Schritts
 const waySum=a=>['add','sub'].includes(un(a)?.t)
@@ -2763,6 +2811,26 @@ function waySolved(task,e){
    return !!n&&g.values.every(s=>{const v=value(s);return Math.abs(v.n)===Math.abs(n.n)&&v.d===n.d})
   })
  }catch{return false}
+}
+
+// Bruch mit Zahlennenner mal ganze Zahl: (x/3)·6 wird zu 2·x
+const waySimplify=simplify
+simplify=function(a){
+ const r=waySimplify(a)
+ if(r)return r
+ // -(4x)/(-4) entsteht beim Zusammenfassen: beide Minus heben sich, dann kürzen
+ if(a.t==='div'){const x=un(a.a),n=num(a.b);return is(x,'neg')&&n&&n.n<0?waySimplify(B('div',x.a,N(-n.n,n.d))):null}
+ if(a.t!=='mul')return null
+ for(const [p,q] of [[un(a.a),un(a.b)],[un(a.b),un(a.a)]]){
+  const n=is(p,'div')&&num(p.b),m=wayNumber(q)
+  if(!n||!m||n.d!==1||m.d!==1||!n.n||!m.n)continue
+  const c=num(B('div',m,n)),k=num(p.a)
+  if(c.d>=Math.abs(n.n))continue // kein gemeinsamer Teiler
+  if(k)return num(B('mul',c,k))
+  const top=c.n===1?p.a:c.n===-1?neg(p.a):B('mul',N(c.n),p.a)
+  return c.d===1?top:B('div',top,N(c.d))
+ }
+ return null
 }
 
 // Vorzeichen und Quadrat einer Konstanten: damit bleibt der Vergleich auch mit sqrt(6) exakt

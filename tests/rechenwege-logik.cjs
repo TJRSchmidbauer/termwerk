@@ -188,12 +188,19 @@ both2('percent-zwei-wege-gutschein',
  ()=>{cmd('div','0.8');calc('l','h');cmd('add','10');calc('l','h')},
  ()=>{op('l','Ausmultiplizieren');calc('lb');cmd('add','8');calc('l','h');cmd('div','0.8');calc('l','h')})
 both2('eq-zwei-wege-halbe-drittel',
- // Nenner nacheinander beseitigen: x/3·6 lässt sich auf dem Blatt nicht in einem Schritt ausrechnen
- ()=>{cmd('mul','3');op('l','Ausmultiplizieren');op('h','Ausmultiplizieren');calc('la','lb','hb');cmd('mul','2');op('l','Ausmultiplizieren');op('h','Ausmultiplizieren');calc('la','lb','hb');drag('hab','haab','before');calc('haa','ha');cmd('sub','2x');drag('laa','lb');drag('haa','hb');cmd('add','6');calc('l');drag('hb','haa')},
+ ()=>{cmd('mul','6');op('l','Ausmultiplizieren');op('h','Ausmultiplizieren');calc('la','lb','ha','hb');cmd('sub','2x');drag('laa','lb');drag('haa','hb');cmd('add','6');calc('l');drag('hb','haa')},
  ()=>{cmd('add','1');drag('lab','lb');calc('h');cmd('sub','x/3');drag('laa','lb');calc('h');cmd('mul','6');calc('l');drag('hb','haa');calc('h')})
 both2('frac-zwei-wege-nenner',
  ()=>{cmd('mul','x-2');op('h','Ausmultiplizieren');calc('hb');cmd('add','6');calc('l','h');cmd('div','3');calc('l','h')},
  ()=>{cmd('div','3');op('l','Doppelbruch');op('la','2·3');drag('laab','lbb');calc('h');cmd('mul','x-2');cmd('add','2');calc('l','h')})
+
+// Bruch mit Zahlennenner mal ganze Zahl wird gekürzt
+const short=s=>t(`(()=>{const r=simplify(parse('${s}').l);return r&&str(r)})()`)
+for(const [a,b] of [['x/3*6','2·x'],['6*(x/3)','2·x'],['x/4*6','3·x/2'],['(x+1)/3*6','2·(x + 1)'],['x/3*(-6)','-2·x'],['x/(-3)*6','-2·x'],['(-6)*(x/3)','-2·x'],['x/3*(-3)','-x'],['x/6*4','2·x/3'],['1/3*6','2']])assert.equal(short(a),b,a)
+// Minus im Zähler und negativer Nenner heben sich beim Kürzen auf
+assert.equal(short('-(4x)/(-4)'),'x');assert.equal(short('-(6x)/(-3)'),'2·x');assert.equal(short('-(4x)/(-3)'),'4/3·x');assert.equal(short('-(4x)/4'),null)
+assert.equal(short('x/3*5'),null);assert.equal(short('x/4*7'),null)
+for(const a of ['x/3*6','x/4*6','(x+1)/3*6','x/(-3)*6','x/3*(-6)'])assert(t(`equivalent(parse('${a}'),{l:simplify(parse('${a}').l)})`),a)
 
 // Ein G nach Mal oder Durch wird nie gezählt, auch wenn der Befehl gestrichen ist
 const kinds=(start,moves)=>{t(`var wf=mathblock('${start}',0,0);state.blocks=[wf];globalThis.M=''`);moves();return JSON.parse(t('JSON.stringify(wayKinds(wf.steps))'))}

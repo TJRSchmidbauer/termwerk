@@ -38,12 +38,6 @@ const commands={
 
 // Sonderzüge, die nur ein bestimmter Musterweg braucht (Nummer des Wegs ab 0)
 const extra={'terms-zwei-wege-gemeinsamer-faktor':{1:'^Ausklam'},'frac-zwei-wege-nenner':{1:'^\\d+·\\d+$'}}
-// Minusklammern löst die App erst beim Zusammenfassen auf. Diese Zeilen des Musterwegs gibt es so nicht:
-// hier steht, was stattdessen auf dem Blatt erscheint (null: die Zeile wird übersprungen)
-const shown={
- 'eq-fehler-minus-vor-klammer':{'10-x+4=3x+2':null},
- 'terms-zwei-wege-gemeinsamer-faktor':{'14x+35-7x-7':'14x+35-(7x+7)'}
-}
 
 // Vergleich mit den Zeilen des Musterwegs: nur die Reihenfolge von Summanden und Faktoren ist egal
 // Nur überflüssige Klammern (nach Plus) fallen weg, Minusklammern bleiben. Gleiche Schreibweise heißt dabei auch: x/6 und 1/6·x, -(4x) und -4·x
@@ -113,7 +107,7 @@ function routes(){
  let failed=0
  tasks.forEach((q,i)=>{
   if(i%PARTS!==part)return
-  const list=(q.routes||[[q.lines[q.wrongIndex-1],...q.correction]]).map(r=>r.map(line=>shown[q.id]&&line in shown[q.id]?shown[q.id][line]:line).filter(Boolean))
+  const list=(q.routes||[[q.lines[q.wrongIndex-1],...q.correction]])
   const kinds=list.map((lines,w)=>{
    const r=JSON.parse(t(`(()=>{const r=troute(${JSON.stringify(q.id)},${JSON.stringify(lines)},${JSON.stringify(commands[q.id][w])},${JSON.stringify(extra[q.id]?.[w]||'')});return JSON.stringify(r.error?r:{moves:r.moves,text:r.steps.map(s=>estr(s.e)),kinds:wayKinds(r.steps),solved:waySolved(wayTask(${JSON.stringify(q.id)}),last(r).e),fast:state.settings.fast})})()`))
    if(r.error||!r.solved||r.fast){failed++;console.log('OFFEN',q.id,w+1,r.error||'nicht gelöst');return null}
@@ -229,6 +223,26 @@ function locks(){
  assert.equal(t('estr(last(b).e)'),'-2·(x - 4)/-2 > 6/-2')
  assert.equal(t('state.settings.fast'),true)
  signs=[];t("state.settings.autoFlip=true;state.settings.fast=false")
+
+ // Plus- und Minusklammern weglassen ist kein Ausmultiplizieren, auch bei gesperrtem Ausmultiplizieren
+ free('eq-gesperrt-ausmultiplizieren',run('l','Ausmultiplizieren'),'6(2x-1)-(x+2)=30')
+ assert.equal(t('estr(last(b).e)'),'6·(2·x - 1) - x - 2 = 30')
+ free('quad-gesperrt-klammer',run('lba','Ausmultiplizieren'),'3((x^2+1)-(x-2))=45')
+ blocked('eq-gesperrt-ausmultiplizieren',run('la','Ausmultiplizieren'),'6(2x-1)-(x+2)=30')
+
+ // Antippen von Klammer oder Minus (Zeile „up“): derselbe Schritt wie im Menü
+ const tap=(start,path)=>{t(`var b=mathblock('${start}');state.blocks=[b];active=b.id;selected=null;tapSource=null;drag={type:'math',id:b.id,path:'${path}',op:true,el:{dataset:{},classList:{remove(){}}}};wire();window.onpointerup({})`);return t('estr(last(b).e)')}
+ assert.equal(tap('10-(x-4)=3x+2','lb'),'10 - x + 4 = 3·x + 2')
+ assert.equal(tap('10-(x-4)=3x+2','l'),'10 - x + 4 = 3·x + 2')
+ assert.equal(tap('-(x-4)=1','la'),'-x + 4 = 1')
+ assert.equal(tap('-(x-4)=1','l'),'-x + 4 = 1')
+ assert.equal(tap('3x-(x-2)+5=1','lab'),'3·x - x + 2 + 5 = 1')
+ assert.equal(tap('x+(2x-3)=1','lb'),'x + 2·x - 3 = 1')
+ assert.equal(tap('(x-4)=1','l'),'x - 4 = 1')
+ assert.equal(tap('3(x-4)=1','lb'),'3·x - 3·4 = 1')
+ // Menü am ganzen Ausdruck
+ t("var b=mathblock('14x+35-(7x+7)');state.blocks=[b];active=b.id;"+run('l','Ausmultiplizieren'))
+ assert.equal(t('estr(last(b).e)'),'14·x + 35 - 7·x - 7')
 
  // Unbekannte Aufgabe: keine Sperre, kein Fehler, keine Zielanzeige
  t("var b=mathblock('5(x+2)=45');b.assignment={title:'Alt',help:'h',allowed:['add','sub','mul','div','reduce'],way:'gibt-es-nicht'};state.blocks=[b];active=b.id")

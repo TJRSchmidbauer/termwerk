@@ -202,6 +202,24 @@ assert.equal(short('-(4x)/(-4)'),'x');assert.equal(short('-(6x)/(-3)'),'2·x');a
 assert.equal(short('x/3*5'),null);assert.equal(short('x/4*7'),null)
 for(const a of ['x/3*6','x/4*6','(x+1)/3*6','x/(-3)*6','x/3*(-6)'])assert(t(`equivalent(parse('${a}'),{l:simplify(parse('${a}').l)})`),a)
 
+// Klammern hinter Plus und Minus lösen sich in einem Schritt auf
+const open=s=>t(`(()=>{const r=expand(parse('${s}').l);return r&&str(r)})()`)
+for(const [a,b] of [['10-(x-4)','10 - x + 4'],['14x+35-(7x+7)','14·x + 35 - 7·x - 7'],['x+(2x-3)','x + 2·x - 3'],['-(x-4)','-x + 4'],['3x-(x-2)+5','3·x - x + 2 + 5'],['(x-2)+5','x - 2 + 5'],['5+(-(x-4))','5 - x + 4'],['10-(-x+4)','10 + x - 4'],['10-(6-4)','10 - 6 + 4'],['10-(x-(2+x))','10 - x + (2 + x)'],['(2x+5)-(x+1)','2·x + 5 - x - 1']])assert.equal(open(a),b,a)
+for(const a of ['x+4','10-4x','10-(4x)','-(4x)','-(7)','x-(-3)','7(2x+5)-7(x+1)','10-3(x-4)','x','(x+1)^3'])assert.equal(open(a),null,a)
+for(const a of ['10-(x-4)','-(x-4)','3x-(x-2)+5','10-(-x+4)','10-(x-(2+x))'])assert(t(`equivalent(parse('${a}'),{l:expand(parse('${a}').l)})`),a)
+// Vorhandenes Ausmultiplizieren bleibt
+assert.equal(open('3(x-4)'),'3·x - 3·4')
+// Minusklammer ist K, Plusklammer nicht
+assert.equal(kind('10-(x-4)=3x+2','10-x+4=3x+2'),'K')
+assert.equal(kind('-(x-4)=1','-x+4=1'),'K')
+assert.equal(kind('3x-(x-2)+5=1','3x-x+2+5=1'),'K')
+assert.equal(kind('x+(2x-3)=1','x+2x-3=1'),'')
+// Auch wenn dieselbe Summe an anderer Stelle stehen bleibt
+assert.equal(kind('2(x+1)-(x+1)=1','2(x+1)-x-1=1'),'K')
+// Dieselben Umwege wie in der Sperre zählen als Ausmultiplizieren
+assert.equal(kind('6(2x-(2-1))=30','6*2x-6(2-1)=30'),'K')
+assert.equal(kind('6(2x-1)=30','(2x-1)+(2x-1)+(2x-1)+(2x-1)+(2x-1)+(2x-1)=30'),'K')
+
 // Ein G nach Mal oder Durch wird nie gezählt, auch wenn der Befehl gestrichen ist
 const kinds=(start,moves)=>{t(`var wf=mathblock('${start}',0,0);state.blocks=[wf];globalThis.M=''`);moves();return JSON.parse(t('JSON.stringify(wayKinds(wf.steps))'))}
 assert.deepEqual(kinds('x/2=5/2',()=>{cmd('mul','2');calc('l');cmd('div','2')}),[])

@@ -2763,6 +2763,33 @@ function wayBlock(task,start){
  return b
 }
 
+// Klammern hinter Plus und Minus auflösen: a-(b+c) wird in einem Schritt zu a-b-c
+const wayExpand=expand
+expand=function(a){return wayExpand(a)||wayOpen(a)}
+function wayOpen(a){
+ const out=[];let opened=false
+ function bracket(sum,sg){
+  opened=true
+  for(let t of terms(sum,sg)){
+   while(is(t.a,'neg')||is(t.a,'n')&&t.a.n<0)t={a:neg(t.a),sg:-t.sg}
+   out.push(t)
+  }
+ }
+ function part(node,sg,minus){
+  const inner=un(node)
+  if(is(inner,'neg')&&waySum(inner.a))bracket(un(inner.a),-sg)
+  // ohne eigenes Klammerzeichen ist eine Summe nur hinter Minus eingeklammert
+  else if(waySum(inner)&&(minus||node.t==='group'))bracket(inner,sg)
+  else out.push({a:node,sg})
+ }
+ function walk(n){
+  if(n.t!=='add'&&n.t!=='sub')return part(n,1,false)
+  walk(n.a);part(n.b,n.t==='sub'?-1:1,n.t==='sub')
+ }
+ walk(un(a))
+ return opened?fromTerms(out):null
+}
+
 // Art eines Schritts
 const waySum=a=>['add','sub'].includes(un(a)?.t)
 function wayDiff(a,b){while(a&&b&&a.t===b.t&&!eq(a,b)){const x=a.a&&b.a&&eq(a.a,b.a),y=a.b&&b.b&&eq(a.b,b.b);if(a.b&&x&&!y){a=a.b;b=b.b}else if(a.b&&y&&!x||!a.b&&a.a){a=a.a;b=b.a}else break}return [a,b]}
@@ -2771,7 +2798,7 @@ const wayHas=(a,s)=>!!a&&(eq(un(a),s)||wayHas(a.a,s)||wayHas(a.b,s))
 function wayExpands(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),s=waySums(a);return waySum(b)&&s.some(q=>!wayHas(b,q))&&waySums(b).length<s.length}
 // Klammern mit Variablen, vor denen ein Minus steht
 function wayMinus(a,out=[]){if(!a)return out;const q=a.t==='sub'?a.b:a.t==='neg'?a.a:null;if(q&&waySum(q)&&!num(q))out.push(un(q));wayMinus(a.a,out);wayMinus(a.b,out);return out}
-function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);return b.length<a.length&&a.some(q=>!wayHas(y,q))}
+function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);if(b.length>=a.length)return false;if(a.some(q=>!wayHas(y,q)))return true;const [p,q]=wayDiff(x,y),o=p&&wayOpen(p);return !!o&&eq(o,q)}
 const wayBare=a=>!a?.a?a:a.t==='group'?wayBare(a.a):a.b?B(a.t,wayBare(a.a),wayBare(a.b)):U(a.t,wayBare(a.a))
 function wayFractions(a,out=[]){if(!a)return out;if(a.t==='div')out.push(JSON.stringify(wayBare(a)));wayFractions(a.a,out);wayFractions(a.b,out);return out}
 const wayVar=a=>!!a&&(a.t==='v'||wayVar(a.a)||wayVar(a.b))
@@ -2783,7 +2810,7 @@ function wayKind(before,after,step){
  if(op==='mul'||op==='div')return 'B·'
  if(step?.why?.startsWith('Quadratwurzel'))return 'W'
  const sides=['l','h']
- if(sides.some(k=>wayExpands(before[k],after[k])||wayOpensMinus(before[k],after[k])))return 'K'
+ if(sides.some(k=>[wayExpands,wayUnfolds,wayRepeats,wayOpensMinus].some(f=>f(before[k],after[k]))))return 'K'
  // F nur, wenn die neue Klammer eine Variable enthält: (2+3)x ist bloßes Zusammenfassen
  if(sides.some(k=>(wayExpands(after[k],before[k])||wayFactorsOut(before[k],after[k]))&&waySums(after[k]).some(q=>wayVar(q)&&!wayHas(before[k],q))))return 'F'
  // G nur, wenn sich im kleinsten geänderten Teil die Brüche ändern und dieser vorher keine Summe war

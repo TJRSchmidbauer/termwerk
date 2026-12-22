@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert'),{spawn}=require('child_process')
-const PARTS=4,part=process.argv[2]===undefined?null:+process.argv[2]
+const PARTS=4,only=process.argv[2]==='ablauf',part=only||process.argv[2]===undefined?null:+process.argv[2]
 const h=fs.readFileSync('index.html','utf8');let script=h.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/render\(\);save\(\);\s*$/,'');
-const store=new Map();let elements={};const fake=(sel)=>elements[sel]??=( {remove(){},insertAdjacentHTML(){},options:[],dataset:{},addEventListener(){},innerHTML:'',value:'',textContent:'',style:{},hidden:false,classList:{add(){},remove(){},toggle(){}},querySelector(){return fake('child')},insertBefore(){},setAttribute(){},getContext(){return new Proxy({},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)})}});
+const store=new Map();let elements={};const fake=(sel)=>elements[sel]??=( {scrollIntoView(){},remove(){},insertAdjacentHTML(){},options:[],dataset:{},addEventListener(){},innerHTML:'',value:'',textContent:'',style:{},hidden:false,classList:{add(){},remove(){},toggle(){}},querySelector(){return fake('child')},insertBefore(){},setAttribute(){},getContext(){return new Proxy({},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)})}});
 let signs=[]
 const ctx={innerWidth:1000,window:{addEventListener(){}},console,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>{store.set(k,String(v))}},document:{head:{append(){}},querySelector:fake,querySelectorAll:s=>s==='[data-sign]'?signs:[],addEventListener(){},body:fake('body'),createElement:()=>fake('new')},setTimeout:()=>0,clearTimeout(){}};vm.createContext(ctx);vm.runInContext(script,ctx);const t=s=>vm.runInContext(s,ctx);
 // Meldungen mitschreiben, ohne die Lernspur-Kette zu umgehen: nur der Toast wird gelesen
@@ -354,9 +354,107 @@ function locks(){
  assert.equal(t('estr(last(b).e)'),'12·x - 12 = 24');t('state.settings.fast=false')
 }
 
-if(part!==null){routes();if(sweeps())process.exitCode=1}
+// Ablauf auf dem Blatt: starten, lösen, neu beginnen
+function flow(){
+ store.clear();t("wayMemory=null;state.blocks=[];state.progress={5:3};view='ways';undo=[];redo=[];state.settings.autoFlip=true;state.settings.fast=false")
+ const status=id=>t(`wayStatus(wayTask('${id}'))`)
+ const ways=id=>JSON.parse(t(`JSON.stringify(wayEntry('${id}').ways)`))
+ const start=(id,e)=>{t(`wayStart('${id}'${e?`,'${e}'`:''})`);t('var b=find(active)')}
+ const step=code=>{hush();t(code);return toast()}
+ const line=s=>`change(b,parse('${s}'),'Berechnen')`
+ const restart=()=>t('wayRestart(b.id);b=find(b.id)')
+ const box=()=>t('blockHTML(b)')
+ const first='Gelöst. Findest du noch einen anderen Weg?',same='Dieser Weg beginnt wie dein erster. Probiere einen anderen Anfang.',second='Zwei verschiedene Wege gefunden. Vergleiche sie.'
+ const id='eq-zwei-wege-klammer'
+ const teilen=()=>["both(b,'div',N(4))",line('x-3=7'),"both(b,'add',N(3))",line('x=10')].map(step).at(-1)
+ const klammer=()=>[line('4x-12=28'),"both(b,'add',N(12))",line('4x=40'),"both(b,'div',N(4))",line('x=10')].map(step).at(-1)
+
+ // Starten: ein Block, rückgängig zu machen, Ansicht Blatt
+ start(id)
+ assert.equal(t('view'),'board');assert.equal(t('state.blocks.length'),1);assert.equal(t('undo.length'),1);assert.equal(t('b.assignment.way'),id)
+ assert(box().includes('Faktor vor der Klammer'));assert(box().includes('Löse die Gleichung auf zwei verschiedene Arten.'))
+ assert(/Hilfe 1[\s\S]*<details><summary>Hilfe 2[\s\S]*<\/details><\/details>/.test(box()),box())
+ assert(box().includes('Neu beginnen'));assert(!box().includes('Wege ansehen'));assert(!box().includes('<summary>Hinweis</summary>'));assert(!box().includes('Gesperrt'))
+ assert.equal(box().split('</article>').length,2)
+
+ // erster Weg
+ assert.equal(teilen(),first);assert.equal(status(id),'1 Weg gefunden')
+ assert(box().includes('1 Weg gefunden'));assert(box().includes(`wayOpen('${id}')`))
+ const saved=ways(id)[0]
+ assert.deepEqual(Object.keys(saved.lines[0]),['e','why']);assert.equal(saved.lines.length,5);assert(saved.kinds.length)
+
+ // Rückgängig: Status bleibt, derselbe Weg zählt nicht und wird nicht getadelt
+ t('restore(undo,redo);b=find(b.id)');assert.equal(status(id),'1 Weg gefunden');assert.equal(t('b.steps.length'),4)
+ assert.equal(step(line('x=10')),first);assert.equal(ways(id).length,1)
+
+ // gleicher Weg nach „Neu beginnen“
+ restart();assert.equal(t('b.steps.length'),1);assert.equal(t('estr(last(b).e)'),'4·(x - 3) = 28')
+ assert.equal(teilen(),same);assert.equal(status(id),'1 Weg gefunden');assert.equal(ways(id).length,1)
+ // „Neu beginnen“ ist rückgängig zu machen
+ restart();t('restore(undo,redo);b=find(b.id)');assert.equal(t('b.steps.length'),5)
+
+ // zweiter Weg, danach nur noch „Gelöst.“
+ restart();assert.equal(klammer(),second);assert.equal(status(id),'2 Wege gefunden');assert.equal(ways(id).length,2)
+ restart();assert.equal(teilen(),'Gelöst.');assert.equal(ways(id).length,2)
+ // Das Fenster zeigt beide Wege
+ let shown;shown=JSON.parse(t(`(()=>{const o=openModal;let a;openModal=(...x)=>a=x;try{wayOpen('${id}')}finally{openModal=o}return JSON.stringify(a)})()`))
+ assert(shown[2].includes('Weg 1')&&shown[2].includes('Weg 2'),shown[2]);assert.equal(shown[2].split('class="formula"').length-1,11)
+
+ // Ein Schritt ohne Verifikation zählt nicht
+ store.clear();start(id);step("both(b,'div',N(4))");step(line('x-3=7'));t('b.steps[1].warning=true');step("both(b,'add',N(3))");step(line('x=10'));assert.equal(status(id),'offen')
+
+ // Einschränkung
+ start('eq-gesperrt-teilen')
+ assert(box().includes('Gesperrt: Teilen'));assert(box().includes(t("esc(wayTask('eq-gesperrt-teilen').lockNote)")))
+ assert.equal(["both(b,'mul',parse('1/5').l)",line('x+2=9'),"both(b,'sub',N(2))",line('x=7')].map(step).at(-1),'Gelöst.')
+ assert.equal(status('eq-gesperrt-teilen'),'gelöst');assert(!box().includes('Wege ansehen'))
+ t('restore(undo,redo);b=find(b.id)');assert.equal(status('eq-gesperrt-teilen'),'gelöst')
+ for(const [q,word] of [['eq-gesperrt-subtrahieren','Subtrahieren'],['inequality-gesperrt-addieren','Addieren'],['eq-gesperrt-ausmultiplizieren','Ausmultiplizieren']]){start(q);assert(box().includes('Gesperrt: '+word),q)}
+ // Bedingung wird gezeigt
+ start('frac-zwei-wege-nenner');assert(box().includes('x ≠ 2'))
+
+ // Wurzelziehen über den Dialog meldet ebenfalls
+ start('quad-zwei-wege-reinquadratisch');step("both(b,'add',N(18))");step(line('2x^2=18'));step("both(b,'div',N(2))");step(line('x^2=9'))
+ assert.equal(step('rootCases(b)'),first,t('estr(last(b).e)'))
+ // Zeichenauswahl ohne autoFlip: erst der Klick löst
+ store.clear();t('state.settings.autoFlip=false')
+ signs=[{dataset:{sign:'≥'},onclick:null}]
+ start('inequality-gesperrt-addieren','-4x≤-12')
+ t("var to=openModal;openModal=()=>{};both(b,'div',N(-4));openModal=to");assert.equal(status('inequality-gesperrt-addieren'),'offen')
+ hush();signs[0].onclick();step(line('x≥3'));assert.equal(toast(),'Gelöst.');assert.equal(status('inequality-gesperrt-addieren'),'gelöst')
+ signs=[];t('state.settings.autoFlip=true')
+
+ // Fehlersuche: Startzeile des Blocks, „Neu beginnen“ kehrt dorthin zurück
+ start('eq-fehler-zahl-wegschaffen','4x-5=11');step("both(b,'add',N(5))");restart();assert.equal(t('estr(last(b).e)'),'4·x - 5 = 11')
+ step("both(b,'add',N(5))");step(line('4x=16'));step("both(b,'div',N(4))");assert.equal(step(line('x=4')),'Gelöst.')
+ assert.equal(status('eq-fehler-zahl-wegschaffen'),'gelöst')
+ // Abgezweigter Block: nach „Neu beginnen“ bleibt die Startzeile sichtbar
+ start(id);step("both(b,'div',N(4))");step(line('x-3=7'));t('b=branch10(b.id,2)');restart()
+ assert.equal(t('b.steps.length'),1);assert(!box().includes('data-fold10'))
+
+ // unbekannte ID: nur Titel und Hilfe, kein fremder Text im onclick
+ t("var b=mathblock('5(x+2)=45');b.assignment={title:'<b>Alt</b>',help:'<i>h</i>',allowed:['add','sub','mul','div','reduce'],way:\"'),alert(1)//\"};state.blocks=[b];active=b.id")
+ assert(box().includes('&lt;b&gt;Alt&lt;/b&gt;'));assert(box().includes('&lt;i&gt;h&lt;/i&gt;'));assert(!box().includes('alert'));assert(!/way(Restart|Open)/.test(box()))
+ t("b.assignment.way='gibt-es-nicht'");box();step("change(b,parse('5x+10=45'),'x')");assert.equal(t('b.steps.length'),2)
+ t('wayRestart(b.id)');assert.equal(t('b.steps.length'),2);t("wayStart('gibt-es-nicht');wayOpen('gibt-es-nicht')")
+
+ // Beschädigte Wege verwerfen nur ihren Eintrag
+ const l={e:{r:'=',l:{t:'v',v:'x'},h:{t:'n',n:1,d:1}},why:'Start'},good={solved:true,found:false,ways:[{kinds:['K'],lines:[l]}]}
+ for(const bad of [{kinds:[1],lines:[l]},{kinds:[],lines:[null]},{kinds:[],lines:['x=1']},{kinds:[],lines:[{why:'x'}]},{kinds:[],lines:[{e:{},why:'x'}]}]){
+  store.set('termwerk-rechenwege-v1',JSON.stringify({v:1,tasks:{a:good,c:{solved:true,found:false,ways:[bad]}}}))
+  assert.deepEqual(Object.keys(JSON.parse(t('JSON.stringify(wayLoad().tasks)'))),['a'],JSON.stringify(bad))
+ }
+
+ // alte Sterne
+ assert.deepEqual(JSON.parse(t('JSON.stringify(state.progress)')),{5:3})
+ store.clear();t('wayMemory=null;state.blocks=[];undo=[];redo=[]')
+}
+
+if(only){flow();console.log('PASS Ablauf')}
+else if(part!==null){routes();if(sweeps())process.exitCode=1}
 else{
  locks()
+ flow()
  Promise.all(Array.from({length:PARTS},(_,i)=>new Promise(done=>{
   const child=spawn(process.execPath,[__filename,String(i)],{stdio:['ignore','pipe','pipe']});let out=''
   child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>out+=d)

@@ -1045,7 +1045,7 @@ let counts=new Map;for(let {topic,event} of twRecords()){let v=counts.get(topic)
 $('#root').innerHTML=`<section class="viewpage"><h1>Unterricht</h1><p>Eigene Aufgaben und Lernspuren auf diesem Gerät</p><div class="grid"><article class="tile"><h3>${i<0?'Aufgabe erstellen':'Aufgabe bearbeiten'}</h3><form id="maker" class="maker">${['Titel','Jahrgang','Startterm','Zielterm','Hinweis'].map((l,j)=>'<label>'+l+'<input required name="'+j+'" value="'+esc(q[['title','grade','start','goal','help'][j]])+'"></label>').join('')}<fieldset><legend>Erlaubte Schritte</legend>${['add','sub','mul','div','reduce'].map((k,j)=>'<label><input type="checkbox" name="ops" value="'+k+'" '+(q.allowed.includes(k)?'checked':'')+'> '+['Addieren','Subtrahieren','Multiplizieren','Dividieren','Vereinfachen und Umformen'][j]+'</label>').join('')}</fieldset><button class="primary">Aufgabe speichern</button></form></article><article class="tile"><h3>Meine Aufgaben</h3>${(state.custom||[]).map((a,j)=>'<p><b>'+esc(a.grade+' · '+a.title)+'</b></p>'+formula(parse(a.start))+btn('Starten','twStart('+j+')')+btn('Bearbeiten','twTeacher('+j+')')).join('')||'<p>Erstelle links deine erste Aufgabe.</p>'}<p>Der JSON-Export im Dateimenü enthält auch eigene Aufgaben und Lernspuren.</p></article></div><h2>Lernspuren</h2><p>Letzte 500 Ereignisse auf diesem Gerät. Abgelehnte Schritte können auch Bedienfehler sein. Die Zahlen sind keine Leistungsbewertung.</p><div style="overflow:auto"><table class="vtable"><tr><th>Thema</th><th>Schritte / Treffer</th><th>Abgelehnt / erneut</th><th>Hilfen</th></tr>${[...counts].map(([k,v])=>'<tr><th>'+esc(k)+'</th>'+v.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</table></div>${btn('Lernspuren löschen','if(confirm("Lokale Lernspuren löschen?")){state.records=[];save();twTeacher()}')}</section>`
 $('#maker').onsubmit=ev=>{ev.preventDefault();attempt(()=>{let f=new FormData(ev.target),[title,grade,start,goal,help]=[0,1,2,3,4].map(n=>f.get(String(n)).trim()),allowed=f.getAll('ops');let a=safe(parse(start)),b=safe(parse(goal));if(!allowed.length||eq(a,b)||!equivalent(a,b))throw Error('Wähle mindestens eine Regel und zwei verschiedene, nachweislich äquivalente Ausdrücke.');state.custom??=[];state.custom[i<0?state.custom.length:i]={title,grade,start,goal,help,allowed};save();twTeacher();msg('Gespeichert. Prüfe den Lösungsweg mit den gewählten Regeln.')})}}
 function twStart(i){let q=state.custom[i],b=mathblock(q.start,placement().x,32);checkpoint();b.assignment=clone(q);state.blocks.push(b);active=b.id;go('board');scrollActive();save()}
-const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b>'+(q.way?'':' · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(q.goal.replaceAll('*','·'))))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
+const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q||q.way)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b> · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(q.goal.replaceAll('*','·')))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
 let twTopic=b=>b?.subject||b?.assignment?.title||({div:'Brüche',mul:'Produkte',pow:'Potenzen',add:'Summen',sub:'Differenzen'}[b?.steps?.[0]?.e.l.t]||'Terme')
 let twBoth=both,twChange=change,twMsg=msg,twHint=nextHint;
 both=function(b,op,...args){if(b.assignment&&!b.assignment.allowed.includes(op))throw Error('Diese Operation ist für die Aufgabe gesperrt.');return twBoth(b,op,...args)}
@@ -2679,7 +2679,7 @@ const wayTask=id=>wayTasks.find(q=>q.id===id)
 const wayKey='termwerk-rechenwege-v1'
 let wayMemory=null // Stand der Sitzung, falls das Speichern gesperrt ist
 const wayObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
-const wayValid=x=>wayObj(x)&&typeof x.solved==='boolean'&&typeof x.found==='boolean'&&Array.isArray(x.ways)&&x.ways.every(w=>wayObj(w)&&Array.isArray(w.kinds)&&Array.isArray(w.lines))
+const wayValid=x=>wayObj(x)&&typeof x.solved==='boolean'&&typeof x.found==='boolean'&&Array.isArray(x.ways)&&x.ways.every(w=>wayObj(w)&&Array.isArray(w.kinds)&&w.kinds.every(k=>typeof k==='string')&&Array.isArray(w.lines)&&w.lines.every(l=>wayObj(l)&&wayObj(l.e)&&wayObj(l.e.l)))
 function wayLoad(){
  try{
   let d=JSON.parse(wayMemory??localStorage.getItem(wayKey))
@@ -2768,8 +2768,8 @@ function wayBlock(task,start){
 
 // Klammern hinter Plus und Minus auflösen: a-(b+c) wird in einem Schritt zu a-b-c
 const wayExpand=expand
-expand=function(a){return wayExpand(a)||wayOpen(a)}
-function wayOpen(a){
+expand=function(a){return wayExpand(a)||wayUnbracket(a)}
+function wayUnbracket(a){
  const out=[];let opened=false
  function bracket(sum,sg){
   opened=true
@@ -2801,7 +2801,7 @@ const wayHas=(a,s)=>!!a&&(eq(un(a),s)||wayHas(a.a,s)||wayHas(a.b,s))
 function wayExpands(x,y){if(!x||!y||eq(x,y))return false;const [a,b]=wayDiff(x,y),s=waySums(a);return waySum(b)&&s.some(q=>!wayHas(b,q))&&waySums(b).length<s.length}
 // Klammern mit Variablen, vor denen ein Minus steht
 function wayMinus(a,out=[]){if(!a)return out;const q=a.t==='sub'?a.b:a.t==='neg'?a.a:null;if(q&&waySum(q)&&!num(q))out.push(un(q));wayMinus(a.a,out);wayMinus(a.b,out);return out}
-function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);if(b.length>=a.length)return false;if(a.some(q=>!wayHas(y,q)))return true;const [p,q]=wayDiff(x,y),o=p&&wayOpen(p);return !!o&&eq(o,q)}
+function wayOpensMinus(x,y){const a=wayMinus(x),b=wayMinus(y);if(b.length>=a.length)return false;if(a.some(q=>!wayHas(y,q)))return true;const [p,q]=wayDiff(x,y),o=p&&wayUnbracket(p);return !!o&&eq(o,q)}
 const wayBare=a=>!a?.a?a:a.t==='group'?wayBare(a.a):a.b?B(a.t,wayBare(a.a),wayBare(a.b)):U(a.t,wayBare(a.a))
 function wayFractions(a,out=[]){if(!a)return out;if(a.t==='div')out.push(JSON.stringify(wayBare(a)));wayFractions(a.a,out);wayFractions(a.b,out);return out}
 const wayVar=a=>!!a&&(a.t==='v'||wayVar(a.a)||wayVar(a.b))
@@ -2904,6 +2904,63 @@ function wayKinds(steps){
 }
 const wayDifferent=(a,b)=>a[0]!==b[0]||a.some(k=>!b.includes(k))||b.some(k=>!a.includes(k))
 
+// Ablauf auf dem Blatt
+let wayFirst=null // Block, auf dem Weg 1 entstand: nach „Rückgängig“ kein Tadel
+const wayLockName={div:'Teilen',sub:'Subtrahieren',add:'Addieren',expand:'Ausmultiplizieren'}
+function wayStart(id,e){
+ const task=wayTask(id);if(!task)return
+ go('board') // erst auf dem sichtbaren Blatt ist ein freier Platz messbar
+ const b=Object.assign(wayBlock(task,e),placement());checkpoint();state.blocks.push(b);active=b.id;render();scrollActive();save()
+}
+function wayRestart(id){
+ const b=find(id);if(!b?.steps||!wayTask(b.assignment?.way))return
+ if(wayFirst===id)wayFirst=null
+ if(b.steps.length<2)return
+ checkpoint();b.steps=b.steps.slice(0,1);delete b.branchPrefix10;delete b.fold10 // sonst bliebe die Startzeile eingeklappt
+ selected=null;tapSource=null;hintLevel=0;active=b.id;render();save()
+}
+function wayFinish(b){
+ const task=wayTask(b.assignment?.way)
+ if(!task||b.steps.some(s=>s.warning)||!waySolved(task,last(b).e))return
+ const way={kinds:wayKinds(b.steps),lines:JSON.parse(JSON.stringify(b.steps.map(s=>({e:s.e,why:s.why}))))}
+ const again='Gelöst. Findest du noch einen anderen Weg?'
+ let text='Gelöst.'
+ wayUpdate(task.id,x=>{
+  x.solved=true
+  if(task.format!=='zwei-wege'||x.ways.length>1)return
+  if(!x.ways.length){x.ways.push(way);wayFirst=b.id;text=again}
+  else if(wayDifferent(x.ways[0].kinds,way.kinds)){x.ways.push(way);text='Zwei verschiedene Wege gefunden. Vergleiche sie.'}
+  else text=wayFirst===b.id?again:'Dieser Weg beginnt wie dein erster. Probiere einen anderen Anfang.'
+ })
+ render();msg(text)
+}
+const wayDone=change
+change=function(b,e,...args){
+ const n=b.steps.length,result=wayDone(b,e,...args)
+ if(b.steps.length>n)wayFinish(b)
+ return result
+}
+// Kasten unter der Rechnung; bei unbekannter Aufgabe nur Titel und Hilfe aus dem Block
+function wayBox(b){
+ const q=b.assignment,task=wayTask(q.way),fold=(name,text,more='')=>'<details><summary>'+name+'</summary><p>'+esc(text)+'</p>'+more+'</details>'
+ if(!task)return '<div class="hint way-box"><b>'+esc(q.title??'')+'</b>'+fold('Hilfe',q.help??'')+'</div>'
+ const button=(label,fn,id)=>'<button type="button" onclick="'+fn+'('+esc(JSON.stringify(String(id)))+')">'+label+'</button>'
+ return '<div class="hint way-box"><b>'+esc(task.title)+'</b><p>'+esc(task.prompt)+'</p>'+
+  (task.domain?'<p>Bedingung: '+esc(task.domain)+'</p>':'')+
+  (task.locked?'<p class="way-lock">Gesperrt: '+wayLockName[task.locked]+'</p>'+(task.lockNote?'<p>'+esc(task.lockNote)+'</p>':''):'')+
+  '<span class="pill">'+esc(wayStatus(task))+'</span>'+
+  fold('Hilfe 1',task.hints[0],fold('Hilfe 2',task.hints[1]))+
+  '<div class="inline way-actions">'+button('Neu beginnen','wayRestart',b.id)+(task.format==='zwei-wege'&&wayEntry(task.id).ways.length?'<button type="button" onclick="wayOpen(\''+esc(task.id)+'\')">Wege ansehen</button>':'')+'</div></div>'
+}
+const wayBlockHTML=blockHTML
+blockHTML=function(b){const h=wayBlockHTML(b);return b.assignment?.way?h.replace('</article>',()=>wayBox(b)+'</article>'):h}
+// Gespeicherte Wege untereinander
+function wayOpen(id){
+ const task=wayTask(id);if(!task)return
+ const line=l=>{let shown;try{shown=formula(l.e,false)}catch{shown='<p>Diese Zeile lässt sich nicht anzeigen.</p>'}return shown+'<small>'+esc(l.why??'')+'</small>'}
+ openModal('Wege: '+task.title,'',wayEntry(id).ways.map((w,i)=>'<h3>Weg '+(i+1)+'</h3><div class="formulaPreview">'+w.lines.map(line).join('')+'</div>').join('')||'<p>Noch kein Weg gespeichert.</p>',null)
+}
+
 render();save();
 </script><style id="identity11">
 @media screen{
@@ -2959,4 +3016,11 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 @media(max-width:359px){.brand6 em{display:none}}
 @media(min-width:671px) and (max-width:720px){.topline9 .brand6 em{display:none}}
 }
+/* Rechenwege: Der Kasten bestimmt die Blockbreite nicht mit. */
+.way-box{width:0;min-width:100%;white-space:normal;overflow-wrap:anywhere}
+.way-box p{margin:6px 0}
+.way-box summary{min-height:44px;padding:11px 0;box-sizing:border-box}
+.way-box button{min-height:44px;margin:4px 0;padding:6px 12px;border:1px solid var(--line);background:#fffaf2}
+.way-lock{font-weight:700;color:#74291E}
+@media print{.way-box .way-actions{display:none!important}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

@@ -20,7 +20,7 @@ assert.deepEqual(target('terms-zwei-wege-gemeinsamer-faktor'),{type:'term',expr:
 assert.equal(t("wayStatus(wayTask('eq-zwei-wege-klammer'))"),'offen')
 t("wayUpdate('eq-zwei-wege-klammer',x=>x.ways.push({kinds:['K'],lines:[]}))")
 assert.equal(t("wayStatus(wayTask('eq-zwei-wege-klammer'))"),'1 Weg gefunden')
-t("wayUpdate('eq-zwei-wege-klammer',x=>x.ways.push({kinds:['B·'],lines:[{e:'x=10',why:'+3'}]}))")
+t("wayUpdate('eq-zwei-wege-klammer',x=>x.ways.push({kinds:['B·'],lines:[{e:{r:'=',l:{t:'v',v:'x'},h:{t:'n',n:10,d:1}},why:'+3'}]}))")
 assert.equal(t("wayStatus(wayTask('eq-zwei-wege-klammer'))"),'2 Wege gefunden')
 assert.equal(JSON.parse(store.get('termwerk-rechenwege-v1')).v,1)
 const leer={v:1,tasks:{}}

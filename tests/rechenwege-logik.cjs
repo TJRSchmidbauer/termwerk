@@ -31,6 +31,14 @@ for(const kaputt of ['{kaputt','null','[]','{"v":2,"tasks":{}}','{"v":1,"tasks":
 store.set('termwerk-rechenwege-v1','{kaputt')
 assert.equal(t("wayStatus(wayTask('eq-zwei-wege-klammer'))"),'offen')
 
+// Ein kaputter Eintrag fällt allein weg, gültige bleiben, auch nach dem nächsten Schreiben
+const gut={solved:true,found:false,ways:[]}
+store.set('termwerk-rechenwege-v1',JSON.stringify({v:1,tasks:{'eq-gesperrt-teilen':gut,'eq-zwei-wege-klammer':{solved:true,ways:{}}}}))
+assert.deepEqual(JSON.parse(t('JSON.stringify(wayLoad().tasks)')),{'eq-gesperrt-teilen':gut})
+assert.equal(t("wayStatus(wayTask('eq-zwei-wege-klammer'))"),'offen')
+t("wayUpdate('eq-gesperrt-subtrahieren',x=>x.solved=true)")
+assert.deepEqual(JSON.parse(store.get('termwerk-rechenwege-v1')).tasks,{'eq-gesperrt-teilen':gut,'eq-gesperrt-subtrahieren':gut})
+
 // Schreiben gesperrt: der Stand gilt für die laufende Sitzung weiter
 t("localStorage.setItem=()=>{throw Error('voll')};wayUpdate('eq-gesperrt-teilen',x=>x.solved=true)")
 assert.equal(t("wayStatus(wayTask('eq-gesperrt-teilen'))"),'gelöst')
@@ -41,4 +49,7 @@ t("wayEntry('eq-gesperrt-teilen').solved=false")
 assert.equal(t("wayEntry('eq-gesperrt-teilen').solved"),true)
 t("localStorage.getItem=()=>{throw Error('gesperrt')}")
 assert.equal(t("wayStatus(wayTask('eq-gesperrt-teilen'))"),'gelöst')
+// Lesen gesperrt, ohne Stand im Arbeitsspeicher
+t("wayMemory=null")
+assert.equal(t("wayStatus(wayTask('eq-gesperrt-teilen'))"),'offen')
 console.log('PASS')

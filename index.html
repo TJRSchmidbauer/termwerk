@@ -2677,18 +2677,19 @@ const wayTasks=[
 const wayTask=id=>wayTasks.find(q=>q.id===id)
 const wayKey='termwerk-rechenwege-v1'
 let wayMemory=null // Stand der Sitzung, falls das Speichern gesperrt ist
-function wayValid(d){
- const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
- return obj(d)&&d.v===1&&obj(d.tasks)&&Object.values(d.tasks).every(x=>obj(x)&&typeof x.solved==='boolean'&&typeof x.found==='boolean'&&Array.isArray(x.ways)&&x.ways.every(w=>obj(w)&&Array.isArray(w.kinds)&&Array.isArray(w.lines)))
-}
+const wayObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o)
+const wayValid=x=>wayObj(x)&&typeof x.solved==='boolean'&&typeof x.found==='boolean'&&Array.isArray(x.ways)&&x.ways.every(w=>wayObj(w)&&Array.isArray(w.kinds)&&Array.isArray(w.lines))
 function wayLoad(){
- try{let d=JSON.parse(wayMemory??localStorage.getItem(wayKey));if(wayValid(d))return d}catch{}
+ try{
+  let d=JSON.parse(wayMemory??localStorage.getItem(wayKey))
+  if(wayObj(d)&&d.v===1&&wayObj(d.tasks))return {v:1,tasks:Object.fromEntries(Object.entries(d.tasks).filter(([,x])=>wayValid(x)))}
+ }catch{}
  return {v:1,tasks:{}}
 }
-const wayPick=(d,id)=>Object.hasOwn(d.tasks,id)?d.tasks[id]:{solved:false,found:false,ways:[]}
-const wayEntry=id=>wayPick(wayLoad(),id)
+const wayRead=(d,id)=>Object.hasOwn(d.tasks,id)?d.tasks[id]:{solved:false,found:false,ways:[]}
+const wayEntry=id=>wayRead(wayLoad(),id)
 function wayUpdate(id,fn){
- let d=wayLoad(),x=wayPick(d,id);fn(x);d.tasks[id]=x
+ let d=wayLoad(),x=wayRead(d,id);fn(x);d.tasks[id]=x
  let text=JSON.stringify(d)
  try{localStorage.setItem(wayKey,text);wayMemory=null}catch{wayMemory=text}
 }

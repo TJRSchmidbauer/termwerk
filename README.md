@@ -38,7 +38,7 @@ Nicht jede beliebige Geste ist mathematisch zulässig. Die App bietet für erkan
 - Termumformungen, lineare Gleichungen und Gleichungssysteme (Einsetzungs-, Gleichsetzungs- und Additionsverfahren), Brüche, Potenzen und Wurzeln.
 - Funktionsgraphen, ausgewählte algebraische und funktionale Lernbereiche sowie Formeln und physikalische Anwendungsaufgaben.
 - Aufgabensammlung mit Themen, Jahrgangsbezug, Anforderungsbereichen, gestuften Hilfen und Lösungen; Schwerpunkt Jahrgangsstufen 7–9.
-- Regelkarten, Übungsangebote und lokale Lernspuren.
+- Regelkarten, Übungsangebote, Rechenwege (verschiedene Lösungswege, Einschränkungen, Fehlersuche) und lokale Lernspuren.
 - Werkzeuge für Lehrkräfte: eigene Aufgaben, Import/Export und Druck.
 - Finger-, Stift- und Mausbedienung; alternative Zielauswahl durch Antippen.
 
@@ -97,6 +97,8 @@ Die Datei `index.html` ist der aktuelle vollständige Quellcode. Die mitgeliefer
 ```sh
 for test in tests/*.cjs; do node "$test" || exit 1; done
 ```
+
+Die Bedienung der Rechenwege im Browser prüft zusätzlich `node tests/browser/rechenwege.cjs` (benötigt Playwright mit Chromium).
 
 Fehlermeldungen und Verbesserungsvorschläge sind willkommen. Bei einem Fehler bitte Ausdruck, erwarteten Rechenschritt, tatsächliches Ergebnis sowie Gerät, Browser und Eingabemethode angeben. Keine personenbezogenen Schülerdaten hochladen.
 

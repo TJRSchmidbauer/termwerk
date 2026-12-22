@@ -450,11 +450,82 @@ function flow(){
  store.clear();t('wayMemory=null;state.blocks=[];undo=[];redo=[]')
 }
 
-if(only){flow();console.log('PASS Ablauf')}
+// Übersicht, Wege-Fenster und Fehlersuche
+function overview(){
+ store.clear();t("wayMemory=null;state.blocks=[];view='board';undo=[];redo=[]")
+ const root=()=>{fake('#root').innerHTML='';t("view='ways';routes5.ways()");return fake('#root').innerHTML}
+ const cards=h=>h.split('<article class="tile').length-1
+ const modal=id=>t(`(()=>{const o=openModal;let a;openModal=(...x)=>a=x;try{wayOpen('${id}')}finally{openModal=o}return a?a[1]+a[2]:''})()`)
+ assert(t("menus9.nav['Üben'].some(([l,f])=>l==='Rechenwege'&&f==='ways')"))
+
+ // alle 24 Karten, gruppiert, mit Status, Text und Startknopf
+ let h=root()
+ assert.equal(cards(h),24);assert(h.includes('M7 3 · Lineare Gleichungen'),h.slice(0,900));assert.equal(h.split('<h2').length-1,new Set(tasks.map(q=>q.topic)).size)
+ for(const q of tasks)assert(h.includes(q.title)&&h.includes(t(`esc(wayTask('${q.id}').prompt)`)),q.id)
+ for(const w of ['Zwei Wege','Mit Einschränkung','Fehlersuche','Klasse 7','offen'])assert(h.includes(w),w)
+ for(const q of tasks)assert(h.includes(q.format==='fehlersuche'?`wayOpen('${q.id}')`:`wayStart('${q.id}')`),q.id)
+ assert(!h.includes(t("esc(wayTask('eq-fehler-zahl-wegschaffen').misconception)")))
+ t("wayFilter.grade='8';waysPage()");h=fake('#root').innerHTML
+ assert.equal(cards(h),tasks.filter(q=>q.grade===8).length);assert(!h.includes('>Klasse 7<')&&!h.includes('>Klasse 9<'))
+ t("wayFilter.topic='inequality';waysPage()");assert.equal(cards(fake('#root').innerHTML),tasks.filter(q=>q.topic==='inequality').length)
+ // Lernbereich passt nicht zur Klasse: Filter fällt auf „Alle“ zurück
+ t("wayFilter.grade='7';waysPage()");assert.equal(cards(fake('#root').innerHTML),tasks.filter(q=>q.grade===7).length)
+ t("wayFilter.grade='';wayFilter.topic=''")
+
+ // kaputter Speicher und gesperrtes Speichern
+ store.set('termwerk-rechenwege-v1','{kaputt');assert.equal(cards(root()),24)
+ const get=ctx.localStorage.getItem,set=ctx.localStorage.setItem
+ ctx.localStorage.getItem=ctx.localStorage.setItem=()=>{throw Error('gesperrt')}
+ assert.equal(cards(root()),24);assert(modal('eq-fehler-zahl-wegschaffen').includes('wayPick('))
+ ctx.localStorage.getItem=get;ctx.localStorage.setItem=set;store.clear();t('wayMemory=null')
+
+ // Fehlersuche
+ const id='eq-fehler-zahl-wegschaffen',q=tasks.find(x=>x.id===id),wrong=t(`esc(wayTask('${id}').misconception)`)
+ const before=modal(id)
+ assert.equal(before.split('wayPick(').length-1,q.lines.length);assert.equal(before.split('class="formula"').length-1,q.lines.length)
+ assert(!before.includes(wrong));assert(!before.includes('wayContinue'))
+ assert(!before.includes(t("formula(parse('4x=16'),false)")))
+ const pick=i=>{fake('#wayFeedback').textContent='';t(`wayPick('${id}',${i})`);return fake('#wayFeedback').textContent}
+ assert.equal(pick(0),'Das ist die Aufgabenstellung. Suche in den Zeilen darunter.')
+ assert.equal(pick(1),'Diese Zeile folgt richtig aus der vorigen.')
+ assert.equal(pick(3),'Diese Zeile folgt richtig aus der vorigen.')
+ assert.equal(t(`wayEntry('${id}').found`),false)
+ // Weiterrechnen geht erst nach dem Fund
+ t(`wayContinue('${id}')`);assert.equal(t('state.blocks.length'),0)
+ fake('#wayResult').innerHTML='';pick(q.wrongIndex)
+ assert.equal(t(`wayEntry('${id}').found`),true)
+ assert(fake('#wayResult').innerHTML.includes(wrong));assert(fake('#wayResult').innerHTML.includes('wayContinue'))
+ // erneut geöffnet: direkt der Fund, mit Wort und nicht nur Farbe
+ const after=modal(id)
+ assert(after.includes(wrong));assert(after.includes('way-wrong'));assert(after.includes('Hier steckt der Fehler'))
+ t(`wayContinue('${id}')`)
+ assert.equal(t('view'),'board');assert.equal(t('state.blocks.length'),1);assert.equal(t('estr(find(active).steps[0].e)'),t(`estr(safe(parse('${q.lines[q.wrongIndex-1]}')))`))
+ t("wayPick('gibt-es-nicht',1);wayContinue('gibt-es-nicht');wayPick('eq-zwei-wege-klammer',1)")
+
+ // Zwei Wege: zweiter Platz ist vor dem Fund ein leerer Rahmen
+ store.clear();let two=modal('eq-zwei-wege-klammer')
+ assert.equal(two.split('way-empty').length-1,2);assert(two.includes('Auf dem Blatt rechnen'))
+
+ // Nach dem Neuladen (wayFirst ist weg) wird derselbe Weg auf demselben Block nicht getadelt
+ t("state.blocks=[];wayStart('eq-zwei-wege-klammer');var b=find(active)")
+ for(const c of ["both(b,'div',N(4))","change(b,parse('x-3=7'),'Berechnen')","both(b,'add',N(3))","change(b,parse('x=10'),'Berechnen')"])t(c)
+ hush();t("wayFirst=null;b.steps=b.steps.slice(0,-1);change(b,parse('x=10'),'Berechnen')")
+ assert.equal(toast(),'Gelöst. Findest du noch einen anderen Weg?')
+ assert.equal(modal('eq-zwei-wege-klammer').split('way-empty').length-1,1)
+ // nach „Neu beginnen“ zählt er wieder als derselbe Anfang
+ t('wayRestart(b.id);b=find(b.id)')
+ for(const c of ["both(b,'div',N(4))","change(b,parse('x-3=7'),'Berechnen')","both(b,'add',N(3))"])t(c)
+ hush();t("change(b,parse('x=10'),'Berechnen')")
+ assert.equal(toast(),'Dieser Weg beginnt wie dein erster. Probiere einen anderen Anfang.')
+ store.clear();t('wayMemory=null;state.blocks=[];undo=[];redo=[]')
+}
+
+if(only){flow();overview();console.log('PASS Ablauf')}
 else if(part!==null){routes();if(sweeps())process.exitCode=1}
 else{
  locks()
  flow()
+ overview()
  Promise.all(Array.from({length:PARTS},(_,i)=>new Promise(done=>{
   const child=spawn(process.execPath,[__filename,String(i)],{stdio:['ignore','pipe','pipe']});let out=''
   child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>out+=d)

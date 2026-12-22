@@ -1749,7 +1749,7 @@ tryDrop=function(d,dst){
 paths6.select='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8M12 8v8';
 const menus9={
  file:{Blatt:[['Neues Blatt','newBoard()'],['Umbenennen','name6()'],['Öffnen','importBoard()'],['Speichern','exportBoard()'],['Drucken','print()']],Ansicht:[['Vergrößern','zoom(.1)'],['Verkleinern','zoom(-.1)'],['Zur Rechnung','scrollActive()'],['Fokus','toggleFocus()'],['Vollbild','fullscreen()']],Hilfe:[['Bedienung','help6()'],['Einstellungen',"go('settings')"]]},
- nav:{Üben:[['Aufgaben','tasks'],['Weiterüben','next']],Entdecken:[['Modelle','models'],['Verstehen','training'],['Lernkarten','learn'],['Formeln','formulas'],['Physik','physics'],['Binome','square']],Unterricht:[['Lehrkraft','teacher'],['Arbeitsblatt','sheet']]},
+ nav:{Üben:[['Aufgaben','tasks'],['Weiterüben','next'],['Rechenwege','ways']],Entdecken:[['Modelle','models'],['Verstehen','training'],['Lernkarten','learn'],['Formeln','formulas'],['Physik','physics'],['Binome','square']],Unterricht:[['Lehrkraft','teacher'],['Arbeitsblatt','sheet']]},
  tools:{Einfügen:[['Textnotiz','addNote()'],['Bild','addImage()'],['Graph','addGraph()']],Zeichnen:[['Freihand & Farbe',"mode6('draw');showPane(true)"],['Radierer',"mode6('erase')"]],Anordnen:[['Blatt bewegen',"mode6('pan')"],['Rechenaktionen','actions9()'],['LGS Schritt für Schritt','sysOpen()']]}
 }
 function tab9(el,n){
@@ -2752,12 +2752,21 @@ preview9=function(d,op,a=part9(d)){
  const b=find(d.id)
  if(!wayTask(b.assignment?.way))return wayPreview9(d,op,a)
  if(!wayForbids(b,op,a))return waySlow(()=>wayPreview9(d,op,a))
+ wayRefused={text:wayLockText[wayLock(b)],side:d.path?.[0]}
 }
+// Wer dennoch auf die Gegenseite zieht, erfährt dort den Grund statt „keine passende Rechenregel“
+let wayRefused=null,wayDropped=null
+document.addEventListener('pointerdown',()=>{wayRefused=wayDropped=null},true)
+document.addEventListener('pointerup',ev=>{wayDropped=document.elementFromPoint?.(ev.clientX,ev.clientY)},true)
 const wayDetour=detourData
 detourData=function(b,path){return wayDetour(b,path).filter(c=>!wayForbids(b,c.op,c.part))}
 // Der Hinweis auf eine Sperre ist kein Fehler in den Lernspuren
 const wayMsg=msg
-msg=function(text,err){wayMsg(text,err&&!String(text).startsWith('Gesperrt:'))}
+msg=function(text,err){
+ const on=wayRefused&&String(text).startsWith('Hier ist keine passende Rechenregel')&&wayDropped?.closest('[data-side],[data-rel]')
+ if(on&&on.dataset.side!==wayRefused.side)text=wayRefused.text
+ wayMsg(text,err&&!String(text).startsWith('Gesperrt:'))
+}
 // Aufgabe als Block; start ersetzt die Ausgangszeile (Fehlersuche)
 function wayBlock(task,start){
  const b=mathblock(task.start,placement().x,32)
@@ -2909,14 +2918,26 @@ let wayFirst=null // Block, auf dem Weg 1 entstand: nach „Rückgängig“ kein
 const wayLockName={div:'Teilen',sub:'Subtrahieren',add:'Addieren',expand:'Ausmultiplizieren'}
 function wayStart(id,e){
  const task=wayTask(id);if(!task)return
+ if($('#modal').open)closeModal()
  go('board') // erst auf dem sichtbaren Blatt ist ein freier Platz messbar
- const b=Object.assign(wayBlock(task,e),placement());checkpoint();state.blocks.push(b);active=b.id;render();scrollActive();save()
+ const b=Object.assign(wayBlock(task,e),placement());checkpoint();state.blocks.push(b);active=b.id;render();if(wayClear(b))render();scrollActive();save()
+}
+// placement() prüft jeden Block nur einmal und kennt die Breite des neuen nicht: nach dem Zeichnen nachrücken
+function wayClear(b){
+ const size=o=>{const el=document.querySelector('[data-id="'+o.id+'"]');return {w:el?.offsetWidth||340,h:el?.offsetHeight||180}}
+ const own=size(b),y=b.y
+ for(let moved=true;moved;){moved=false;for(const o of state.blocks){
+  if(o===b)continue
+  const s=size(o)
+  if(o.x<b.x+own.w&&o.x+s.w>b.x&&o.y<b.y+own.h&&o.y+s.h>b.y){b.y=o.y+s.h+18;moved=true}
+ }}
+ return b.y!==y
 }
 function wayRestart(id){
  const b=find(id);if(!b?.steps||!wayTask(b.assignment?.way))return
  if(wayFirst===id)wayFirst=null
  if(b.steps.length<2)return
- checkpoint();b.steps=b.steps.slice(0,1);delete b.branchPrefix10;delete b.fold10 // sonst bliebe die Startzeile eingeklappt
+ checkpoint();delete b.wayFirst;b.steps=b.steps.slice(0,1);delete b.branchPrefix10;delete b.fold10 // sonst bliebe die Startzeile eingeklappt
  selected=null;tapSource=null;hintLevel=0;active=b.id;render();save()
 }
 function wayFinish(b){
@@ -2928,11 +2949,11 @@ function wayFinish(b){
  wayUpdate(task.id,x=>{
   x.solved=true
   if(task.format!=='zwei-wege'||x.ways.length>1)return
-  if(!x.ways.length){x.ways.push(way);wayFirst=b.id;text=again}
+  if(!x.ways.length){x.ways.push(way);wayFirst=b.id;b.wayFirst=true;text=again}
   else if(wayDifferent(x.ways[0].kinds,way.kinds)){x.ways.push(way);text='Zwei verschiedene Wege gefunden. Vergleiche sie.'}
-  else text=wayFirst===b.id?again:'Dieser Weg beginnt wie dein erster. Probiere einen anderen Anfang.'
+  else text=wayFirst===b.id||b.wayFirst?again:'Dieser Weg beginnt wie dein erster. Probiere einen anderen Anfang.'
  })
- render();msg(text)
+ render();save();msg(text)
 }
 const wayDone=change
 change=function(b,e,...args){
@@ -2942,23 +2963,84 @@ change=function(b,e,...args){
 }
 // Kasten unter der Rechnung; bei unbekannter Aufgabe nur Titel und Hilfe aus dem Block
 function wayBox(b){
- const q=b.assignment,task=wayTask(q.way),fold=(name,text,more='')=>'<details><summary>'+name+'</summary><p>'+esc(text)+'</p>'+more+'</details>'
- if(!task)return '<div class="hint way-box"><b>'+esc(q.title??'')+'</b>'+fold('Hilfe',q.help??'')+'</div>'
+ const q=b.assignment,task=wayTask(q.way)
+ if(!task)return '<div class="hint way-box"><b>'+esc(q.title??'')+'</b>'+wayFold('Hilfe',q.help??'')+'</div>'
  const button=(label,fn,id)=>'<button type="button" onclick="'+fn+'('+esc(JSON.stringify(String(id)))+')">'+label+'</button>'
  return '<div class="hint way-box"><b>'+esc(task.title)+'</b><p>'+esc(task.prompt)+'</p>'+
   (task.domain?'<p>Bedingung: '+esc(task.domain)+'</p>':'')+
   (task.locked?'<p class="way-lock">Gesperrt: '+wayLockName[task.locked]+'</p>'+(task.lockNote?'<p>'+esc(task.lockNote)+'</p>':''):'')+
   '<span class="pill">'+esc(wayStatus(task))+'</span>'+
-  fold('Hilfe 1',task.hints[0],fold('Hilfe 2',task.hints[1]))+
+  wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1]))+
   '<div class="inline way-actions">'+button('Neu beginnen','wayRestart',b.id)+(task.format==='zwei-wege'&&wayEntry(task.id).ways.length?'<button type="button" onclick="wayOpen(\''+esc(task.id)+'\')">Wege ansehen</button>':'')+'</div></div>'
 }
 const wayBlockHTML=blockHTML
 blockHTML=function(b){const h=wayBlockHTML(b);return b.assignment?.way?h.replace('</article>',()=>wayBox(b)+'</article>'):h}
-// Gespeicherte Wege untereinander
+// Übersicht und Fenster
+const wayFormatName={'zwei-wege':'Zwei Wege',einschraenkung:'Mit Einschränkung',fehlersuche:'Fehlersuche'}
+const wayFilter={grade:'',topic:''}
+const wayArea=key=>bankTopics[key]?bankTopics[key][1]+' · '+bankTopics[key][2]:key
+const wayCall=(label,fn,args,more='')=>'<button type="button"'+more+' onclick="'+fn+'('+args+')">'+label+'</button>'
+const wayId=task=>'\''+esc(task.id)+'\''
+const wayFold=(name,text,more='')=>'<details><summary>'+name+'</summary><p>'+esc(text)+'</p>'+more+'</details>'
+function wayCard(task){
+ const id=wayId(task),actions=task.format==='fehlersuche'?wayCall('Rechnung prüfen','wayOpen',id):
+  wayCall('Auf dem Blatt rechnen','wayStart',id)+(task.format==='zwei-wege'&&wayEntry(task.id).ways.length?wayCall('Wege ansehen','wayOpen',id):'')
+ return '<article class="tile way-card"><div class="inline"><span class="pill">'+wayFormatName[task.format]+'</span><span class="pill">Klasse '+task.grade+'</span><span class="pill way-state">'+esc(wayStatus(task))+'</span></div>'+
+  '<h3>'+esc(task.title)+'</h3><p>'+esc(task.prompt)+'</p><div class="formulaPreview way-start">'+formula(parse(task.start),false)+'</div><div class="inline way-actions">'+actions+'</div></article>'
+}
+function waysPage(){
+ const inGrade=wayTasks.filter(q=>!wayFilter.grade||String(q.grade)===wayFilter.grade)
+ const areas=[...new Set(wayTasks.map(q=>q.topic))].sort((a,b)=>wayArea(a).localeCompare(wayArea(b),'de',{numeric:true}))
+ const offered=areas.filter(key=>inGrade.some(q=>q.topic===key))
+ if(!offered.includes(wayFilter.topic))wayFilter.topic=''
+ const grades=['','7','8','9'].map(g=>wayCall(g||'Alle','wayShow','\'grade\',\''+g+'\'',' id="way-grade-'+(g||'all')+'" aria-label="'+(g?'Klasse '+g:'Alle Klassen')+'" aria-pressed="'+(wayFilter.grade===g)+'"')).join('')
+ const select='<label>Lernbereich <select id="way-topic" onchange="wayShow(\'topic\',this.value)"><option value="">Alle</option>'+offered.map(key=>'<option value="'+key+'"'+(wayFilter.topic===key?' selected':'')+'>'+esc(wayArea(key))+'</option>').join('')+'</select></label>'
+ const groups=offered.filter(key=>!wayFilter.topic||wayFilter.topic===key).map(key=>'<h2>'+esc(wayArea(key))+'</h2><div class="grid">'+inGrade.filter(q=>q.topic===key).map(wayCard).join('')+'</div>').join('')
+ $('#root').innerHTML='<section class="viewpage way-page"><h1>Rechenwege</h1><p>Löse auf verschiedene Arten, rechne mit einer Einschränkung oder finde den Fehler.</p><div class="inline way-filter" role="group" aria-label="Filter">'+grades+select+'</div>'+groups+'</section>'
+}
+function wayShow(key,value){
+ wayFilter[key]=value;waysPage()
+ $(key==='grade'?'#way-grade-'+(value||'all'):'#way-topic')?.focus?.()
+}
+routes5.ways=waysPage
+// Gespeicherte Wege nebeneinander; ein fehlender Weg bleibt als leerer Rahmen
+function wayCompare(task){
+ const line=l=>{try{return '<div class="way-line">'+formula(l.e,false)+(l.why&&!['Start','Rechenoperation ausführen'].includes(l.why)?'<small>'+esc(l.why)+'</small>':'')+'</div>'}catch{return '<p>Diese Zeile lässt sich nicht anzeigen.</p>'}}
+ const ways=wayEntry(task.id).ways
+ const columns=[0,1].map(i=>'<section class="way-col'+(ways[i]?'':' way-empty')+'"><h3>Weg '+(i+1)+'</h3>'+(ways[i]?'<div class="formulaPreview">'+ways[i].lines.map(line).join('')+'</div>':'<p>Hier erscheint dein '+(i?'zweiter':'erster')+' Weg.</p>')+'</section>').join('')
+ openModal('Wege: '+task.title,task.prompt,'<div class="way-compare">'+columns+'</div><div class="inline way-actions">'+wayCall('Auf dem Blatt rechnen','wayStart',wayId(task),' class="primary"')+'</div>',null)
+}
+// Fehlersuche: falsche Zeile antippen. Erklärung und Weiterrechnen stehen erst nach dem Fund im Dokument.
+function wayLines(task,found){
+ return task.lines.map((text,i)=>{
+  const e=parse(text),wrong=found&&i===task.wrongIndex,name=(i?'Zeile '+i:'Aufgabe')+': '+str(e)+(wrong?', hier steckt der Fehler':'')
+  return '<li>'+wayCall(formula(e,false)+(wrong?'<span class="way-mark">Hier steckt der Fehler</span>':''),'wayPick',wayId(task)+','+i,' class="way-pick'+(wrong?' way-wrong':'')+'" aria-label="'+esc(name)+'"'+(found?' aria-disabled="true"':''))+'</li>'
+ }).join('')
+}
+const wayFound=task=>'<p><b>Gefunden.</b> '+esc(task.misconception)+'</p><p>Die Zeile darüber stimmt noch. Rechne von dort aus richtig weiter.</p><div class="inline way-actions">'+wayCall('Auf dem Blatt weiterrechnen','wayContinue',wayId(task),' id="wayContinue" class="primary"')+'</div>'
+function wayReview(task){
+ const found=wayEntry(task.id).found
+ openModal(task.title,task.prompt,(task.domain?'<p>Bedingung: '+esc(task.domain)+'</p>':'')+
+  '<ol class="way-lines" id="wayLines">'+wayLines(task,found)+'</ol><p id="wayFeedback" aria-live="polite"></p><div id="wayResult" aria-live="polite">'+(found?wayFound(task):'')+'</div>'+
+  (found?'':wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1]))),null)
+}
+function wayPick(id,index){
+ const task=wayTask(id);if(task?.format!=='fehlersuche'||wayEntry(id).found)return
+ if(index!==task.wrongIndex){$('#wayFeedback').textContent=index?'Diese Zeile folgt richtig aus der vorigen.':'Das ist die Aufgabenstellung. Suche in den Zeilen darunter.';return}
+ wayUpdate(id,x=>{x.found=true})
+ $('#wayFeedback').textContent='';$('#wayLines').innerHTML=wayLines(task,true);$('#wayResult').innerHTML=wayFound(task)
+ $('#wayContinue')?.focus?.()
+}
+function wayContinue(id){
+ const task=wayTask(id);if(task?.format==='fehlersuche'&&wayEntry(id).found)wayStart(id,task.lines[task.wrongIndex-1])
+}
 function wayOpen(id){
  const task=wayTask(id);if(!task)return
- const line=l=>{let shown;try{shown=formula(l.e,false)}catch{shown='<p>Diese Zeile lässt sich nicht anzeigen.</p>'}return shown+'<small>'+esc(l.why??'')+'</small>'}
- openModal('Wege: '+task.title,'',wayEntry(id).ways.map((w,i)=>'<h3>Weg '+(i+1)+'</h3><div class="formulaPreview">'+w.lines.map(line).join('')+'</div>').join('')||'<p>Noch kein Weg gespeichert.</p>',null)
+ task.format==='fehlersuche'?wayReview(task):wayCompare(task)
+ // oben beginnen: Fokus auf die erste Zeile oder die Überschrift
+ const first=$(task.format==='fehlersuche'?'#modal .way-pick':'#modal h2')
+ if(task.format!=='fehlersuche')first?.setAttribute('tabindex','-1') // Überschrift fokussierbar, aber nicht in der Tab-Reihe
+ first?.focus?.({preventScroll:true});$('#modal').scrollTop=0
 }
 
 render();save();
@@ -3022,5 +3104,30 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .way-box summary{min-height:44px;padding:11px 0;box-sizing:border-box}
 .way-box button{min-height:44px;margin:4px 0;padding:6px 12px;border:1px solid var(--line);background:#fffaf2}
 .way-lock{font-weight:700;color:#74291E}
-@media print{.way-box .way-actions{display:none!important}}
+/* Übersicht und Fenster */
+.way-filter button,.way-card button,.way-compare+.way-actions button,#wayResult button{min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px}
+.way-filter button[aria-pressed=true]{background:#302b28;border-color:#302b28;color:#fff8ee}
+.way-filter select{min-height:44px;max-width:100%}
+.way-filter label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:100%}
+.way-card{display:flex;flex-direction:column;overflow-wrap:anywhere}
+.way-card .way-actions{margin-top:auto}
+.way-card .way-actions button{margin:0}
+.way-card .way-start .formula{font-size:21px;gap:4px}
+.way-lines{list-style:none;margin:10px 0;padding:0}
+.way-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px;width:100%;min-height:52px;margin:6px 0;padding:6px 12px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto}
+.way-pick.way-wrong{border:3px dashed #74291E}
+.way-mark{font-weight:700;color:#74291E}
+/* Schreibgeschützte Rechnungen reagieren nicht auf die Maus */
+.way-pick .formula,.way-line .formula,.way-start .formula{pointer-events:none}
+.way-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin:10px 0}
+.way-col{min-width:0}
+.way-col h3{margin:0}
+.way-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;padding:3px 0}
+.way-line small{color:var(--muted)}
+.way-empty{display:flex;flex-direction:column;gap:6px;padding:14px;border:2px dashed #c8b7a9;border-radius:8px}
+@media(min-width:700px){#modal:has(.way-compare){width:min(820px,calc(100vw - 24px));max-width:min(820px,calc(100vw - 24px))}}
+#modal:has(.way-compare,.way-lines){padding-bottom:0}
+#modal:has(.way-compare,.way-lines) .modalfoot{position:sticky;bottom:0;margin:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:#fff}
+#modal summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer}
+@media print{.way-box .way-actions,.way-page button,.way-filter{display:none!important}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

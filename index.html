@@ -472,8 +472,15 @@ const oldRender=render;render=function(){oldRender();document.body.classList.tog
     };
   }
 
+  // Zahlterme mit π ohne Variablen, die sicher nicht null sind
+  function nonzeroConstant(a) {
+    const numbers = x => is(x, 'n') || (is(x, 'v') ? x.v === 'π' : numbers(x.a) && (!x.b || numbers(x.b)));
+    return numbers(a) && JSON.stringify(a).includes('"v":"π"') && Math.abs(evaluate(a, 0)) > 1e-9;
+  }
+
   function roots(a) {
     a = un(a);
+    if (nonzeroConstant(a)) return {list: []};
     if (is(a, 'mul')) {
       const left = roots(a.a), right = roots(a.b);
       if (left?.all || right?.all) return {all: true};
@@ -2699,8 +2706,8 @@ function wayStatus(task){
  return n===0?'offen':n===1?'1 Weg gefunden':'2 Wege gefunden'
 }
 
-// Malnehmen und Teilen mit positiven Konstanten wie sqrt(6), die num() nicht ausrechnen kann
-function wayPositive(a){return !!a&&(a.t==='n'?a.n>0:['sqrt','group'].includes(a.t)?wayPositive(a.a):['mul','div'].includes(a.t)&&wayPositive(a.a)&&wayPositive(a.b))}
+// Malnehmen und Teilen mit positiven Konstanten wie sqrt(6) oder π, die num() nicht ausrechnen kann
+function wayPositive(a){return !!a&&(a.t==='n'?a.n>0:a.t==='v'?a.v==='π':a.t==='pow'?wayPositive(a.a)&&!!num(a.b):['sqrt','group'].includes(a.t)?wayPositive(a.a):['mul','div'].includes(a.t)&&wayPositive(a.a)&&wayPositive(a.b))}
 function wayRootConst(a){return wayPositive(a)&&!num(a)}
 const wayBoth=both
 both=function(b,op,a,why){

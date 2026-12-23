@@ -24,14 +24,15 @@ async function dragToRel(page,p){
  await load(page,'x^2+3=12');await dragToRel(page,'lab')
  assert.equal(await page.evaluate(()=>state.blocks[0].steps.length),1);assert.match(await page.evaluate(()=>document.body.innerText),/Hochzahl/)
 
- // 8: Griffe an Hochzahlen mindestens 28x36 px, ohne das Schriftbild zu ändern
+ // 8: Griffe an Hochzahlen mindestens 28x36 px, ohne das Schriftbild zu ändern – das Rechenzeichen daneben behält Vorrang
  for(const [src,p,vp] of [['2x^2=18','lbb'],['x^2+3=12','lab'],['x^(1/2)=3','lbaa'],['x^(1/2)=3','lbab']]){
   await load(page,src)
   const miss=await page.evaluate(p=>{const el=document.querySelector('.current .node[data-path="'+p+'"]'),r=el.getBoundingClientRect(),x=r.left,t=r.top
    // oben im Bruch liegt die untere Ziffer darüber: dort unten nicht prüfen
    const pts=[[-2,12],[24,12],[8,0],[-2,0],[24,0]].concat(p==='lbaa'?[]:[[8,33],[24,33]])
    if(Math.round(r.width)!==16||Math.round(r.height)!==24)return 'Schriftbild '+r.width+'x'+r.height
-   return pts.filter(([dx,dy])=>document.elementFromPoint(x+dx,t+dy)!==el).join(';')},p)
+   const ops=[...document.querySelectorAll('.current .op')].map(o=>o.getBoundingClientRect()),onOp=(a,b)=>ops.some(o=>a>=o.left&&a<=o.right&&b>=o.top&&b<=o.bottom)
+   return pts.filter(([dx,dy])=>!onOp(x+dx,t+dy)&&document.elementFromPoint(x+dx,t+dy)!==el).join(';')},p)
   assert.equal(miss,'',src+' '+p+' Trefferfläche')
  }
 

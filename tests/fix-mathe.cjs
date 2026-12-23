@@ -27,4 +27,8 @@ block('y=π');t("opened=[];both(b,'div',parse('π·x').l)");assert.equal(t('open
 const row=(text,x)=>{block(text);t('opened=[];active=b.id;valueTable()');return [...t('opened[0][2]').matchAll(/<tr><th>(-?\d)<\/th>(.*?)<\/tr>/g)].find(m=>+m[1]===x)[2].replace(/.*<td>/,'').replace('</td>','')}
 for(const [text,x,want] of [['0,1x≤0,3',3,'erfüllt'],['0,1x≥0,3',3,'erfüllt'],['0,1x>0,3',3,'nicht erfüllt'],['0,1x<0,3',3,'nicht erfüllt'],['0,1x=0,3',3,'erfüllt'],['0,1x≠0,3',3,'nicht erfüllt'],['0,1x+0,2x-0,3x≤0',3,'erfüllt'],['x>2',3,'erfüllt'],['x>3',3,'nicht erfüllt'],['π·0,1x≤π·0,3',3,'erfüllt'],['sqrt(2)x>3·sqrt(2)',3,'nicht erfüllt'],['0,1x+0,2x-0,3x+π≤π',3,'erfüllt'],['1/x≤1',0,'—']])assert.equal(row(text,x),want,text)
 
+// 3: Leerzeichen zwischen Zahlen ist kein Malzeichen
+for(const text of ['x=1 000','3 4','1 000 000+1','x=2,5 3','x^2 3','2x=1\u00a0000','12 .5'])assert.throws(()=>t(`parse(${JSON.stringify(text)})`),e=>/Leerzeichen/.test(e.message),text)
+for(const [a,b] of [[' x = 3 ','x=3'],['3 x','3·x'],['2 (x+1)','2·(x+1)'],['3 · 4','3*4'],['x^2 + 3','x^2+3'],['2 π r','2·π·r'],['sqrt 4 x','sqrt(4)·x']])assert.equal(t(`JSON.stringify(parse(${JSON.stringify(a)}))`),t(`JSON.stringify(parse(${JSON.stringify(b)}))`),a)
+
 console.log('fix-mathe: ok')

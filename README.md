@@ -11,9 +11,9 @@ Termwerk verbindet das Rechnen wie auf einem Schulheft mit einer frei gestaltbar
 1. Die Datei [index.html](index.html) herunterladen (in GitHub über die Schaltfläche zum Herunterladen der Rohdatei oder über **Code → Download ZIP**).
 2. Im Browser öffnen. Auf einem iPad empfiehlt sich die über eine Website bereitgestellte Fassung in Safari, da lokale HTML-Dateien je nach iPadOS-Version nur in einer Vorschau geöffnet werden.
 3. Über die Werkzeugleiste eine Rechnung, Gleichung, Aufgabe oder einen Graphen hinzufügen und direkt auf dem Blatt arbeiten.
-4. Über das Dateimenü die Arbeitsfläche als JSON sichern oder ausdrucken.
+4. Über das Dateimenü die Arbeitsfläche als JSON speichern oder ausdrucken; alles zusammen sichert die [Sicherung](#sicherung).
 
-Für eine eigene Website genügt es, die HTML-Datei als statische Seite bereitzustellen. Kein Build, keine Paketinstallation, kein Backend und kein Konto erforderlich. Alternativ kann man im Projektordner lokal `python3 -m http.server 8000` starten und `http://localhost:8000` aufrufen.
+Die `index.html` funktioniert allein, auch per Doppelklick. Nur für die Installation als App und den Betrieb ohne Netz im Browser braucht es zusätzlich die übrigen Dateien auf einem https-Server (siehe [Selbst hosten](#selbst-hosten)). Kein Build, keine Paketinstallation, kein Backend und kein Konto erforderlich. Alternativ kann man im Projektordner lokal `python3 -m http.server 8000` starten und `http://localhost:8000` aufrufen.
 
 ## Bedienung
 
@@ -32,6 +32,49 @@ Für eine eigene Website genügt es, die HTML-Datei als statische Seite bereitzu
 
 Nicht jede beliebige Geste ist mathematisch zulässig. Die App bietet für erkannte Kontexte passende Operationen an, weist ungültige Schritte zurück und lässt bewusst auch längere, korrekte Wege zu.
 
+## Teilen
+
+Eigene Aufgaben, Aufgaben aus der Sammlung, Rechenwege, Textaufgaben, Arbeitsblätter und gelöste Wege lassen sich als QR-Code oder Link weitergeben (**Als QR-Code teilen**). Code und Link enthalten die Aufgabe selbst; es wird nichts hochgeladen. Zum Öffnen den Code mit der Kamera-App scannen oder den Link unter **Lernen → Unterricht → Aufgabe öffnen** einfügen. Auf das Blatt kommt nur, was man antippt.
+
+## Beamer
+
+**Lernen → Unterricht → Beamer** (oder **Datei → Ansicht → Beamer**) zeigt bis zu vier Rechenwege groß nebeneinander und deckt sie Zeile für Zeile auf. Blatt und Einstellungen bleiben unverändert.
+
+## Textaufgaben
+
+**Lernen → Üben → Textaufgaben** führt in fünf Stufen vom Text zur Gleichung: Angaben markieren, Variable festlegen, Terme und Gleichung aufstellen, rechnen und antworten.
+
+## Installation
+
+Von einer https-Adresse geöffnet, lässt sich Termwerk als App einrichten und startet danach auch ohne Netz.
+
+- **iPad und iPhone:** in Safari auf **Teilen → Zum Home-Bildschirm** tippen.
+- **Android, Chromebook, Rechner:** **Datei → Hilfe → App und Sicherung → Installieren**, wenn der Browser es anbietet, sonst über das Browsermenü.
+
+Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Wer schon in Safari gearbeitet hat, speichert dort zuerst eine Sicherung und lädt sie in der App. Gibt es eine neue Fassung, erscheint ein Hinweis; neu geladen wird erst auf Antippen.
+
+## Sicherung
+
+**Datei → Hilfe → App und Sicherung** speichert Blatt, eigene Aufgaben, Lernspuren, Rechenwege und Textaufgaben in einer Datei `Termwerk-Sicherung-JJJJ-MM-TT.json`. Beim Laden erscheint zuerst eine Vorschau:
+
+- **Fortschritt ergänzen:** Das Blatt bleibt. Je Aufgabe zählt der weitere Stand, eigene Aufgaben kommen ohne Doppelte dazu.
+- **Alles ersetzen:** Nach einer Rückfrage ist alles wie in der Datei. **Rückgängig machen** geht bis zum nächsten Laden.
+
+Blatt-Dateien aus **Datei → Speichern** werden erkannt und wie bisher geöffnet. Eine fehlerhafte Datei ändert nichts.
+
+## Selbst hosten
+
+Für eine eigene Website, etwa auf dem Schulserver, diese Dateien zusammen in einen Ordner legen; Unterordner sind möglich:
+
+```text
+index.html
+manifest.webmanifest
+sw.js
+icons/
+```
+
+Installation und Betrieb ohne Netz setzen https voraus (oder `localhost`). Wer Manifest oder Icons ändert, erhöht `VERSION` in `sw.js`. Zum Ausprobieren im Projektordner `python3 -m http.server 8000` starten und `http://localhost:8000` aufrufen.
+
 ## Funktionsumfang und Unterricht
 
 - Freie Arbeitsfläche mit Rechenwegen, Verbindungen, Abzweigungen und Nebenrechnungen.
@@ -46,9 +89,9 @@ Die Aufgaben orientieren sich an [LehrplanPLUS Bayern](https://www.lehrplanplus.
 
 ## Datenschutz und Technik
 
-Termwerk besteht aus einer eigenständigen HTML-Datei (HTML, CSS, JavaScript). Die mathematische Verarbeitung und die Handschrifterkennung erfolgen lokal im Browser. Schriften sind eingebettet; die Content Security Policy unterbindet externe Verbindungen der App (`connect-src 'none'`). Es sind keine Konten, Analyse- oder Trackingdienste eingebunden. Bei Bereitstellung im Internet gelten zusätzlich die Datenschutzbedingungen des jeweiligen Webhosters.
+Die Anwendung steckt vollständig in einer HTML-Datei (HTML, CSS, JavaScript); Manifest, Icons und der Service Worker `sw.js` kommen nur für Installation und Betrieb ohne Netz dazu und übertragen nichts an Dritte. Die mathematische Verarbeitung und die Handschrifterkennung erfolgen lokal im Browser. Schriften sind eingebettet; die Content Security Policy unterbindet externe Verbindungen der App (`connect-src 'none'`). Es sind keine Konten, Analyse- oder Trackingdienste eingebunden. Bei Bereitstellung im Internet gelten zusätzlich die Datenschutzbedingungen des jeweiligen Webhosters.
 
-Arbeitsstände und Lernspuren werden im lokalen Browserspeicher gespeichert. Sie sind nicht geräteübergreifend synchronisiert und können beim Löschen von Browserdaten verloren gehen. Deshalb wichtige Arbeiten als JSON exportieren. Exporte können eigene Eingaben und Lernspuren enthalten; beim Teilen entsprechend sorgfältig umgehen.
+Arbeitsstände und Lernspuren werden im lokalen Browserspeicher gespeichert. Sie sind nicht geräteübergreifend synchronisiert und können beim Löschen von Browserdaten verloren gehen. Deshalb wichtige Arbeiten sichern. Es wird nichts übertragen: Der Speicher liegt auf dem Gerät, die Sicherungsdatei bleibt bei der Person, die sie erstellt. Sicherungen und Exporte enthalten eigene Eingaben und Lernspuren; beim Weitergeben entsprechend sorgfältig umgehen. Geteilte Links und QR-Codes enthalten die Aufgabe selbst.
 
 ## Entwicklungsstand und bekannte Schwächen
 
@@ -63,7 +106,8 @@ Termwerk befindet sich in aktiver Entwicklung. Es ist für die Erprobung im Unte
 | Touch und Layout | Die Fingerbedienung wurde vom Projektinitiator auf seinem iPad positiv beurteilt. Die jüngste visuelle Überarbeitung wurde noch nicht erneut auf realer Hardware geprüft. Kleine Displays, Stiftbedienung, Mehrfinger-Gesten und Safari brauchen weitere Tests. |
 | Didaktik | Lehrplanabdeckung, Aufgabenvielfalt, AFB-Kennzeichnung und Rückmeldungen sind noch nicht flächendeckend fachlich validiert. |
 | Barrierefreiheit | Tastaturbedienung, Screenreader, Fokusführung und Kontraste müssen umfassender geprüft werden. |
-| Wartbarkeit | Die Anwendung ist derzeit bewusst eine einzelne HTML-Datei; mit wachsendem Umfang werden getrennte Module und reproduzierbare Builds sinnvoll. |
+| Installation | Installation, Teilen der Sicherung und die installierte App wurden noch nicht auf einem echten iPad geprüft. |
+| Wartbarkeit | Die Anwendung steckt derzeit bewusst in einer einzelnen HTML-Datei; mit wachsendem Umfang werden getrennte Module und reproduzierbare Builds sinnvoll. |
 
 Die automatisierten Tests prüfen ausgewählte mathematische und Interaktionsfälle mit einem simulierten DOM. Sie ersetzen weder Browser- noch reale Gerätetests.
 
@@ -98,7 +142,7 @@ Die Datei `index.html` ist der aktuelle vollständige Quellcode. Die mitgeliefer
 for test in tests/*.cjs; do node "$test" || exit 1; done
 ```
 
-Die Bedienung der Rechenwege im Browser prüft zusätzlich `node tests/browser/rechenwege.cjs` (benötigt Playwright mit Chromium).
+Die Bedienung im Browser prüfen zusätzlich die Dateien unter `tests/browser/`, zum Beispiel `node tests/browser/pwa.cjs` (benötigt Playwright mit Chromium).
 
 Fehlermeldungen und Verbesserungsvorschläge sind willkommen. Bei einem Fehler bitte Ausdruck, erwarteten Rechenschritt, tatsächliches Ergebnis sowie Gerät, Browser und Eingabemethode angeben. Keine personenbezogenen Schülerdaten hochladen.
 

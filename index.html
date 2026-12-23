@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#FBF4EC"><title>Termwerk – Algebra zum Anfassen</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- Embedded font licenses:
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'"><!-- Embedded font licenses:
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -343,7 +343,8 @@ function newBoard(){openModal('Neues Blatt','Das aktuelle Blatt wird ersetzt. Ex
 function download(name,data,type){let url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function exportBoard(){download('Termwerk-Blatt.json',JSON.stringify(state,null,2),'application/json')}
 function pickFile(accept,cb){let i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>{if(i.files[0])cb(i.files[0])};i.click()}
-function importBoard(){pickFile('.json',async f=>{attempt(async()=>{});try{let x=JSON.parse(await f.text());if(!Array.isArray(x.blocks)||!x.blocks.every(b=>['math','note','graph','image'].includes(b.kind)&&Number.isFinite(b.x)&&Number.isFinite(b.y)))throw Error('Keine gültige Termwerk-Datei.');remapLinks10(x);for(let b of x.blocks){if(b.kind==='math')for(let s of b.steps)safe(s.e);if(b.kind==='image'&&!/^data:image\/(png|jpeg|webp|gif);base64,/.test(b.src))throw Error('Ungültige Bilddaten.');}if(!confirm('Geöffnetes Blatt durch die Datei ersetzen?'))return;checkpoint();state={...x,settings:dotPreferences7(x.settings),ink:x.ink||[],progress:x.progress||{}};active=state.blocks[0]?.id;selected=null;if(!state.blocks.length&&state.custom?.length)view='teacher';render();save()}catch(e){msg(e.message,true)}})}
+function importBoard(){pickFile('.json',async f=>{try{let text=await f.text(),x=JSON.parse(text);if(x?.art==='sicherung')return backupOpen(text);backupBoard(x)}catch(e){msg(e.message,true)}})}
+function backupBoard(x){attempt(()=>{if(!Array.isArray(x.blocks)||!x.blocks.every(b=>['math','note','graph','image'].includes(b.kind)&&Number.isFinite(b.x)&&Number.isFinite(b.y)))throw Error('Keine gültige Termwerk-Datei.');remapLinks10(x);for(let b of x.blocks){if(b.kind==='math')for(let s of b.steps)safe(s.e);if(b.kind==='image'&&!/^data:image\/(png|jpeg|webp|gif);base64,/.test(b.src))throw Error('Ungültige Bilddaten.');}if(!confirm('Geöffnetes Blatt durch die Datei ersetzen?'))return;checkpoint();state={...x,settings:dotPreferences7(x.settings),ink:x.ink||[],progress:x.progress||{}};active=state.blocks[0]?.id;selected=null;if(!state.blocks.length&&state.custom?.length)view='teacher';else if(view==='app')view='board';render();save()})}
 function addNote(){checkpoint();state.blocks.push({id:uid(),kind:'note',...placement(),text:'Notiz …'});active=state.blocks.at(-1).id;render();save();scrollActive()}
 function addImage(){pickFile('image/png,image/jpeg,image/webp,image/gif',f=>{if(f.size>2e6){msg('Bild bitte kleiner als 2 MB wählen.',true);return}let r=new FileReader;r.onload=()=>{checkpoint();state.blocks.push({id:uid(),kind:'image',...placement(),src:r.result});active=state.blocks.at(-1).id;render();save();scrollActive()};r.readAsDataURL(f)})}
 function graphTerm8(s){
@@ -4240,6 +4241,373 @@ blockHTML=function(b){
  return h.replace(wayTools,m=>'<span class="way-tools">'+m+'</span>').replace('</article>',()=>'<div class="hint way-box txt-box"><b>'+esc(q.title)+'</b><p>'+esc(txtQuestion(q))+'</p>'+
   (model?'<p>'+q.var+' steht für '+esc(model.label)+'.</p>':'')+(q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+
   '<div class="inline way-actions">'+txtButton('Zurück zur Aufgabe','txtOpen(\''+q.id+'\')')+'</div></div></article>')
+}
+
+// App und Sicherung: eine Datei mit allem, Installation, Nutzung ohne Netz
+const backupKey='termwerk-v1'
+const backupBroken='Die Datei ist beschädigt oder keine Sicherung aus Termwerk. Nichts wurde geändert.'
+const backupNewer='Diese Sicherung stammt aus einer neueren Fassung. Lade Termwerk neu und versuche es noch einmal. Nichts wurde geändert.'
+const backupNeed=ok=>{if(!ok){const e=Error(backupBroken);e.backup=true;throw e}}
+const backupText=(s,max=100000)=>typeof s==='string'&&s.length<=max
+const backupList=(a,max,ok)=>Array.isArray(a)&&a.length<=max&&a.every(ok)
+const backupId=s=>backupText(s,80)&&/^[\w-]*$/.test(s)
+const backupImage=s=>typeof s==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]*={0,2}$/.test(s)
+
+// Jeder Wert der Datei: Größe, Tiefe, Schlüssel; Rechenausdrücke nur aus bekannten Bausteinen mit echten Zahlen
+function backupDeep(x,depth=0,count={n:0}){
+ backupNeed(depth<400&&++count.n<3e6)
+ if(typeof x==='number')return backupNeed(Number.isFinite(x))
+ if(typeof x==='string')return backupNeed(x.length<=4e6)
+ if(!x||typeof x!=='object')return
+ if(!Array.isArray(x)){
+  if(Object.hasOwn(x,'t')){
+   const node=a=>wayObj(a)&&typeof a.t==='string'
+   if(x.t==='n')backupNeed(Number.isSafeInteger(x.n)&&Number.isSafeInteger(x.d)&&x.d>0)
+   else if(x.t==='v')backupNeed(backupText(x.v,4))
+   else if(['group','neg','pm','sqrt','abs','sin','cos','tan','ln','log'].includes(x.t))backupNeed(node(x.a))
+   else if(['add','sub','mul','div','pow'].includes(x.t))backupNeed(node(x.a)&&node(x.b))
+   else backupNeed(false)
+  }
+  for(const [k,v] of Object.entries(x)){
+   backupNeed(!['__proto__','constructor','prototype'].includes(k))
+   if((k==='id'||k==='way')&&v!==undefined&&v!==null)backupNeed(backupId(v))
+  }
+ }
+ for(const v of Object.values(x))backupDeep(v,depth+1,count)
+}
+const backupExpr=s=>{backupNeed(backupText(s,2000));safe(parse(s))}
+const backupTask=q=>{
+ backupNeed(wayObj(q)&&['title','grade','start','goal','help'].every(k=>q[k]===undefined||backupText(q[k]))&&backupList(q.allowed,20,s=>backupText(s,20)))
+ backupExpr(q.goal);backupExpr(q.start)
+}
+const backupLine=s=>{
+ backupNeed(wayObj(s)&&wayObj(s.e)&&wayObj(s.e.l))
+ backupNeed((s.why===undefined||backupText(s.why))&&(!s.command9||['add','sub','mul','div','root'].includes(s.command9.op)))
+ safe(s.e)
+}
+// Ein ganzes Blatt, wie es im Speicher steht. Ändert nur die übergebene Kopie.
+function backupSheet(x){
+ backupNeed(wayObj(x)&&backupList(x.blocks,3000,b=>wayObj(b)&&['math','note','graph','image'].includes(b.kind)&&Number.isFinite(b.x)&&Number.isFinite(b.y)))
+ backupDeep(x)
+ backupNeed((x.title===undefined||backupText(x.title))&&backupList(x.ink??[],200000,s=>wayObj(s)&&/^#[\da-f]{3,8}$/i.test(s.color)&&backupList(s.points,100000,Array.isArray)))
+ backupNeed(backupList(x.custom??[],2000,wayObj)&&backupList(x.records??[],500,r=>wayObj(r)&&backupText(r.topic)&&[0,1,2].includes(r.event)))
+ backupNeed(['explanations','progress','settings'].every(k=>x[k]===undefined||wayObj(x[k])))
+ backupNeed(Object.values(x.explanations??{}).every(s=>backupText(s)))
+ for(const q of x.custom??[])backupTask(q)
+ for(const b of x.blocks){
+  if(b.kind==='math'){
+   backupNeed(backupList(b.steps,2000,wayObj)&&b.steps.length>0)
+   b.steps.forEach(backupLine)
+   backupNeed(b.equationNo10===undefined||Number.isInteger(b.equationNo10))
+   if(b.assignment!==undefined){const a=b.assignment;backupNeed(wayObj(a)&&['title','goal','help'].every(k=>a[k]===undefined||backupText(a[k]))&&backupList(a.allowed??[],20,s=>backupText(s,20)));if(a.goal!==undefined||!a.way)backupExpr(a.goal)}
+  }
+  if(b.kind==='note')backupNeed(backupText(b.text))
+  if(b.kind==='graph')graphTerm8(b.expr)
+  if(b.kind==='image')backupNeed(backupImage(b.src))
+ }
+ const settings=dotPreferences7(x.settings)
+ for(const [k,v] of Object.entries(defaults))if(typeof settings[k]!==typeof v)settings[k]=v
+ settings.zoom=Math.max(.5,Math.min(1.6,settings.zoom))
+ if(!/^[\w-]{0,30}$/.test(settings.background))settings.background=defaults.background
+ x.settings=settings;x.ink??=[];x.progress??={}
+ remapLinks10(x)
+ // Zur Probe zeichnen: was sich nicht anzeigen lässt, kommt nicht aufs Blatt
+ const current=state
+ try{state=x;x.blocks.forEach(blockHTML)}finally{state=current}
+ return x
+}
+function backupWays(x){
+ if(wayObj(x)&&x.v>1)throw Object.assign(Error(backupNewer),{backup:true})
+ backupNeed(wayObj(x)&&x.v===1&&wayObj(x.tasks))
+ backupDeep(x)
+ for(const [id,task] of Object.entries(x.tasks)){
+  backupNeed(backupId(id)&&wayValid(task)&&task.ways.length<=20)
+  for(const way of task.ways){backupNeed(way.lines.length<=500);for(const line of way.lines){safe(line.e);formula(line.e,false)}}
+ }
+ return x
+}
+function backupTexts(x){
+ backupNeed(wayObj(x)&&Object.keys(x).length<=500)
+ backupDeep(x)
+ return Object.fromEntries(Object.entries(x).map(([id,raw])=>{backupNeed(backupId(id)&&wayObj(raw));return [id,txtTask(id)?txtClean(txtTask(id),raw):raw]}))
+}
+const backupSolved=(ways,texts)=>Object.entries(ways.tasks).filter(([id,x])=>wayTask(id)&&x.solved).length+Object.entries(texts).filter(([id,x])=>txtTask(id)&&x.solved===true).length
+
+// Speichern
+function backupMake(){
+ const {custom=[],records=[],...blatt}=JSON.parse(JSON.stringify(state)),now=new Date(),two=n=>String(n).padStart(2,'0')
+ const texts=Object.fromEntries(Object.entries(txtLoad()).filter(([id,x])=>backupId(id)&&wayObj(x)))
+ return {name:'Termwerk-Sicherung-'+now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate())+'.json',
+  text:JSON.stringify({app:'Termwerk',art:'sicherung',v:1,erstellt:now.toISOString(),blatt,eigeneAufgaben:custom,lernspuren:records,rechenwege:wayLoad(),textaufgaben:texts})}
+}
+// Prüfen, ohne etwas zu ändern. Alte Dateien aus „Speichern“ sind ein Blatt.
+function backupRead(text){
+ try{
+  if(String(text).length>2e7)throw Object.assign(Error('Die Datei ist zu groß. Nichts wurde geändert.'),{backup:true})
+  const file=JSON.parse(text)
+  if(wayObj(file)&&Array.isArray(file.blocks)){backupSheet(JSON.parse(text));return {art:'blatt',x:file}}
+  backupNeed(wayObj(file)&&file.app==='Termwerk'&&file.art==='sicherung')
+  if(file.v>1)throw Object.assign(Error(backupNewer),{backup:true})
+  backupNeed(file.v===1)
+  backupNeed(wayObj(file.blatt)&&Array.isArray(file.eigeneAufgaben)&&Array.isArray(file.lernspuren))
+  const blatt=backupSheet({...file.blatt,custom:file.eigeneAufgaben,records:file.lernspuren})
+  const rechenwege=backupWays(file.rechenwege),textaufgaben=backupTexts(file.textaufgaben),datum=new Date(file.erstellt)
+  backupNeed(!Number.isNaN(datum.getTime()))
+  return {art:'sicherung',blatt,rechenwege,textaufgaben,info:{datum:datum.toISOString(),rechnungen:blatt.blocks.filter(b=>b.kind==='math').length,geloest:backupSolved(rechenwege,textaufgaben),eigene:blatt.custom.length}}
+ }catch(e){throw e.backup?e:Error(backupBroken)}
+}
+
+// Alles oder nichts: schlägt ein Schreiben fehl, steht danach wieder der alte Stand da
+function backupWrite(next){
+ let old,done=[]
+ try{
+  old=Object.fromEntries(Object.keys(next).map(k=>[k,localStorage.getItem(k)]))
+  const growth=k=>(next[k]?.length??0)-(old[k]?.length??0) // erst was kleiner wird
+  for(const k of Object.keys(next).sort((a,b)=>growth(a)-growth(b))){
+   next[k]===null?localStorage.removeItem(k):localStorage.setItem(k,next[k])
+   done.push(k)
+  }
+  return true
+ }catch{
+  const back=k=>old[k]===null?localStorage.removeItem(k):localStorage.setItem(k,old[k])
+  try{[...done].reverse().forEach(back)}
+  catch{try{done.forEach(k=>localStorage.removeItem(k));done.forEach(back)}catch{}}
+  return false
+ }
+}
+let backupBefore=null // Stand vor „Alles ersetzen“, bis zum nächsten Laden
+// Nach dem Schreiben zeigt auch dieser Tab nur noch den neuen Stand
+function backupRefresh(){
+ wayMemory=null;txtMemory=null
+ clearTimeout(ink7Timer);ink7Session='';mode='math';selected=null;tapSource=null;groupSelection=[];pendingConnect10=null
+ active=state.blocks[0]?.id
+ if($('#modal')?.open)closeModal()
+ render()
+}
+function backupUnion(other){
+ const next={...state},key=q=>JSON.stringify([q.title,q.grade,q.start,q.goal,q.help,[...q.allowed??[]].sort()])
+ const seen=new Set((state.custom??[]).map(key))
+ const custom=other.custom.filter(q=>!seen.has(key(q))&&seen.add(key(q)))
+ if(custom.length)next.custom=[...state.custom??[],...custom]
+ // Lernspuren haben keine Zeit: von jeder Art so viele wie auf dem Stand mit mehr davon
+ const have=new Map,mark=r=>JSON.stringify([r.topic,r.event])
+ for(const r of state.records??[])have.set(mark(r),(have.get(mark(r))??0)+1)
+ const records=other.records.filter(r=>{const n=have.get(mark(r))??0;if(n){have.set(mark(r),n-1);return false}return true})
+ if(records.length)next.records=[...records,...state.records??[]].slice(-500) // eigene bleiben
+ for(const k of ['explanations','progress']){
+  const add=Object.entries(other[k]??{}).filter(([name])=>!state[k]?.[name])
+  if(add.length)next[k]={...state[k],...Object.fromEntries(add)}
+ }
+ return next
+}
+// Weiterer Stand: gelöst vor begonnen; bei Gleichstand bleibt das eigene Gerät
+const backupAhead=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]>b[i];return false}
+function backupUnionWays(other){
+ const own=wayLoad(),tasks={...own.tasks}
+ let changed=false
+ const rank=x=>[+x.solved,x.ways.length,+x.found]
+ for(const [id,x] of Object.entries(other.tasks)){
+  const mine=Object.hasOwn(tasks,id)?tasks[id]:null
+  const best=!mine||backupAhead(rank(x),rank(mine))?x:mine
+  const merged={...best,solved:best.solved||!!mine?.solved||x.solved,found:best.found||!!mine?.found||x.found}
+  if(!mine||JSON.stringify(merged)!==JSON.stringify(mine)){tasks[id]=merged;changed=true}
+ }
+ return changed?JSON.stringify({v:1,tasks}):undefined
+}
+function backupUnionTexts(other){
+ const own=txtLoad(),next={...own}
+ let changed=false
+ const rank=x=>[x.step??1,+!!x.done,+!!(x.marks?.length||x.draft?.pick||x.draft?.eq||x.draft?.answer||x.draft?.terms?.some(Boolean))]
+ for(const [id,x] of Object.entries(other)){
+  const task=txtTask(id),mine=Object.hasOwn(own,id)?(task?txtClean(task,own[id]):own[id]):null
+  const best=!mine||backupAhead(rank(x),rank(mine))?x:mine
+  const merged={...best,solved:!!(mine?.solved||x.solved)}
+  if(!mine||JSON.stringify(merged)!==JSON.stringify(mine)){next[id]=merged;changed=true}
+ }
+ return changed?JSON.stringify(next):undefined
+}
+// false: nichts geändert, weil sich nicht speichern ließ
+function backupApply(data,modus){
+ if(data?.art!=='sicherung'||!['merge','replace'].includes(modus))return false
+ if(modus==='replace'){
+  let before
+  try{before={state:JSON.stringify(state),way:wayMemory??localStorage.getItem(wayKey),text:txtMemory??localStorage.getItem(txtKey),undo:[...undo],redo:[...redo]}}catch{return false}
+  const next=JSON.parse(JSON.stringify(data.blatt))
+  if(!backupWrite({[backupKey]:JSON.stringify(next),[wayKey]:JSON.stringify(data.rechenwege),[txtKey]:JSON.stringify(data.textaufgaben)}))return false
+  backupBefore=before;undo=[];checkpoint();state=next // „Rückgängig“ am Blatt holt das alte Blatt
+  backupRefresh();return true
+ }
+ const next=backupUnion(JSON.parse(JSON.stringify(data.blatt)))
+ const writes={[backupKey]:JSON.stringify(next)},ways=backupUnionWays(data.rechenwege),texts=backupUnionTexts(data.textaufgaben)
+ if(ways!==undefined)writes[wayKey]=ways
+ if(texts!==undefined)writes[txtKey]=texts
+ if(!backupWrite(writes))return false
+ // Ältere Schritte zum Zurücknehmen sollen den ergänzten Fortschritt behalten
+ const keep=s=>{const old=JSON.parse(s),sheet=old.sheet||old;for(const k of ['custom','records','explanations','progress'])if(next[k]!==state[k])sheet[k]=next[k];return JSON.stringify(old)}
+ undo=undo.map(keep);redo=redo.map(keep)
+ state=next;backupBefore=null
+ backupRefresh();return true
+}
+function backupRevert(){
+ const b=backupBefore;if(!b)return false
+ if(!backupWrite({[backupKey]:b.state,[wayKey]:b.way,[txtKey]:b.text}))return false
+ state=JSON.parse(b.state);undo=b.undo;redo=b.redo;backupBefore=null
+ backupRefresh();return true
+}
+
+// Seite „App und Sicherung“
+let backupShown=null,backupNote='' // gewählte Datei und letzte Meldung
+function backupSay(text){backupNote=text;const el=$('#backupSaid');if(el)el.textContent=text}
+const backupFull='Auf diesem Gerät ließ sich nicht speichern. Der Speicher ist voll oder gesperrt. Alles ist wie vorher.'
+function pwaPersist(){if(typeof navigator!=='undefined')navigator.storage?.persist?.().catch(()=>{})}
+function backupSave(){
+ pwaPersist()
+ const {name,text}=backupMake()
+ try{backupRead(text)}catch{return backupSay('Die Sicherung konnte nicht geprüft werden. Speichere dein Blatt zusätzlich über Datei → Speichern.')}
+ const saved=()=>backupSay('Gesichert: '+name)
+ const touch=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
+ const files=touch&&typeof File==='function'?[new File([text],name,{type:'application/json'})]:null
+ if(files&&navigator.canShare?.({files})){
+  navigator.share({files}).then(saved,e=>{if(e?.name!=='AbortError'){download(name,text,'application/json');saved()}})
+  return
+ }
+ download(name,text,'application/json');saved()
+}
+function backupPick(){
+ pickFile('.json,application/json',async f=>{
+  let text;try{if(f.size>2e7)return backupSay('Die Datei ist zu groß. Nichts wurde geändert.');text=await f.text()}catch{return backupSay('Die Datei ließ sich nicht lesen.')}
+  backupOpen(text)
+ })
+}
+// Datei ansehen: Sicherung als Vorschau, altes Blatt wie bisher
+function backupOpen(text){
+ let data;try{data=backupRead(text)}catch(e){backupShown=null;backupPreviewShow();backupSay(e.message);if(view!=='app')msg(e.message,true);return}
+ if(data.art==='blatt')return backupBoard(data.x)
+ if(view!=='app')go('app')
+ backupShown=data;backupSay('');backupPreviewShow()
+ $('#backupPreview h3')?.focus?.()
+}
+const backupCount=(n,one,many)=>n+' '+(n===1?one:many)
+function backupPreviewShow(){
+ const box=$('#backupPreview');if(!box)return
+ const d=backupShown?.info
+ box.innerHTML=!d?'':'<article class="tile backup-preview"><h3 tabindex="-1">Sicherung vom '+esc(new Date(d.datum).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))+' Uhr</h3>'+
+  '<p>'+backupCount(d.rechnungen,'Rechnung','Rechnungen')+' · '+backupCount(d.geloest,'gelöste Aufgabe','gelöste Aufgaben')+' · '+backupCount(d.eigene,'eigene Aufgabe','eigene Aufgaben')+'</p>'+
+  '<p><b>Fortschritt ergänzen:</b> Dein Blatt bleibt. Dazu kommt, was in der Datei weiter ist, und neue eigene Aufgaben.</p><p><b>Alles ersetzen:</b> Blatt, Aufgaben und Fortschritt sind danach wie in der Datei.</p>'+
+  '<div class="inline"><button type="button" class="primary" onclick="backupMerge()">Fortschritt ergänzen</button><button type="button" onclick="backupAsk()">Alles ersetzen</button><button type="button" onclick="backupDrop()">Abbrechen</button></div></article>'
+}
+function backupDrop(){backupShown=null;backupPreviewShow();$('#backupLoad')?.focus?.()}
+function backupDone(ok,text){
+ if(ok)backupShown=null
+ backupNote=ok?text:backupFull
+ render() // die Seite neu, mit oder ohne „Rückgängig machen“
+ $('#backupSaid')?.focus?.()
+}
+function backupMerge(){if(backupShown)backupDone(backupApply(backupShown,'merge'),'Fortschritt ergänzt. Dein Blatt ist geblieben.')}
+function backupAsk(){
+ openModal('Alles ersetzen?','Blatt, eigene Aufgaben und Fortschritt auf diesem Gerät werden durch die Datei ersetzt. Bis zum nächsten Laden kannst du das rückgängig machen.','',()=>{const data=backupShown;closeModal();if(data)backupDone(backupApply(data,'replace'),'Alles ersetzt. Die Datei ist geladen.')},'Jetzt ersetzen')
+}
+function backupBack(){
+ if(!confirm('Den Stand von vor dem Laden zurückholen? Was du seitdem geändert hast, geht verloren.'))return
+ backupDone(backupRevert(),'Zurückgenommen. Alles ist wieder wie vor dem Laden.')
+}
+
+// Als App und ohne Netz
+const pwaWeb=typeof location!=='undefined'&&(location.protocol==='https:'||location.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))
+let pwaPrompt=null,pwaForeign=false
+const pwaInstalled=()=>typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches||typeof navigator!=='undefined'&&navigator.standalone===true
+function pwaAppHTML(){
+ if(pwaInstalled())return '<p>Termwerk läuft als App.</p>'
+ if(!pwaWeb&&!pwaPrompt)return '<p>Installieren geht nur, wenn du Termwerk über eine https-Adresse öffnest.</p>'
+ return (pwaPrompt?'<div class="inline"><button type="button" class="primary" onclick="pwaInstall()">Installieren</button></div>':'')+
+  '<p><b>iPad und iPhone:</b> Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.</p>'+(pwaPrompt?'':'<p>Andere Geräte: Sieh im Browsermenü nach „App installieren“.</p>')
+}
+async function pwaOfflineText(){
+ if(location.protocol==='file:')return 'Offline bereit: Termwerk läuft aus der Datei auf deinem Gerät.'
+ if(!pwaWeb||!navigator.serviceWorker||typeof caches==='undefined')return 'Hier braucht Termwerk zum Laden das Netz.'
+ try{
+  if((await navigator.serviceWorker.getRegistration())?.active)for(const name of await caches.keys())
+   if(name.startsWith('termwerk-')&&await (await caches.open(name)).match(new URL('./',location.href).href,{ignoreVary:true}))return 'Offline bereit: Termwerk startet auch ohne Netz.'
+ }catch{}
+ return 'Noch nicht offline bereit. Öffne Termwerk einmal mit Netz und warte kurz.'
+}
+function pwaShow(){
+ if(view!=='app')return
+ const app=$('#pwaApp');if(app)app.innerHTML=pwaAppHTML()
+ if(typeof location!=='undefined')pwaOfflineText().then(t=>{const el=$('#pwaOffline');if(el&&el.textContent!==t)el.textContent=t})
+}
+function pwaInstall(){
+ const prompt=pwaPrompt;if(!prompt)return
+ pwaPrompt=null;pwaPersist();prompt.prompt();pwaShow()
+}
+function appPage(){
+ $('#root').innerHTML='<section class="viewpage backup-page"><h1>App und Sicherung</h1><div class="grid">'+
+  '<article class="tile"><h3>Sicherung</h3><p>Eine Datei mit Blatt, eigenen Aufgaben, Lernspuren, Rechenwegen und Textaufgaben. Sie bleibt bei dir, nichts wird hochgeladen.</p><div class="inline"><button type="button" class="primary" onclick="backupSave()">Sicherung speichern</button><button type="button" id="backupLoad" onclick="backupPick()">Sicherung laden</button></div>'+
+  (backupBefore?'<div class="inline"><button type="button" onclick="backupBack()">Rückgängig machen</button></div>':'')+
+  '<p id="backupSaid" class="backup-said" role="status" tabindex="-1">'+esc(backupNote)+'</p></article>'+
+  '<article class="tile"><h3>Als App</h3><div id="pwaApp">'+pwaAppHTML()+'</div><p id="pwaOffline" aria-live="polite"></p><p>Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Speichere vorher eine Sicherung und lade sie in der App.</p></article>'+
+  '</div><div id="backupPreview"></div></section>'
+ backupPreviewShow();pwaShow()
+}
+routes5.app=appPage
+menus9.file.Hilfe.push(['App und Sicherung',"go('app')"])
+// Wer die Seite verlässt, beginnt beim nächsten Mal ohne alte Vorschau
+const backupRender=render
+render=function(){if(view!=='app'){backupShown=null;backupNote=''}backupRender()}
+const backupSettings=renderPage
+renderPage=function(){backupSettings();if(view==='settings')$('.viewpage')?.insertAdjacentHTML('beforeend','<div class="inline">'+btn('App und Sicherung',"go('app')")+'</div>')}
+
+// Neue Fassung: nur ein Hinweis, geladen wird erst auf Wunsch
+let pwaSigned='' // einmal beim ersten Vergleich, bevor sich an der Seite etwas ändern kann
+function pwaSign(){
+ if(pwaSigned)return pwaSigned
+ // nur die eigenen Teile, nicht was Browser-Erweiterungen einfügen
+ const head=[...document.head.querySelectorAll('style')].find(e=>e.textContent.startsWith('@font-face'))
+ const all=[document.scripts[0],head,...document.querySelectorAll('body>style')].map(e=>e?.textContent??'').join('').replace(/\r\n?/g,'\n')
+ let h=2166136261
+ for(let i=0;i<all.length;i++){h^=all.charCodeAt(i);h=Math.imul(h,16777619)}
+ return pwaSigned=all.length+'.'+(h>>>0).toString(36)
+}
+function pwaNotice(){
+ if($('#pwaNew'))return
+ const box=document.createElement('div');box.id='pwaNew';box.setAttribute('role','status')
+ document.body.append(box)
+ box.innerHTML='<span>Neue Fassung bereit –</span> <button type="button" class="primary" onclick="pwaReload()">neu laden</button><button type="button" aria-label="Hinweis schließen" onclick="this.parentElement.remove()">×</button>'
+}
+function pwaReload(){
+ let kept=!wayMemory&&!txtMemory
+ // Hat ein anderer Tab inzwischen gespeichert, bleibt dessen Stand stehen
+ if(!pwaForeign)try{localStorage.setItem(backupKey,JSON.stringify(state))}catch{kept=false}
+ if(kept||confirm('Deine Arbeit ließ sich nicht speichern und geht beim Neuladen verloren. Trotzdem neu laden?'))location.reload()
+}
+{
+ const css=document.createElement('style');css.textContent=`
+.backup-page .inline{margin:10px 0}
+.backup-page button,#pwaNew button{min-height:44px}
+.backup-page .backup-preview{margin-top:14px}
+.backup-said:empty{margin:0}
+.viewpage .backup-said{color:var(--ink);font-weight:700;overflow-wrap:anywhere}
+#pwaNew{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;padding:6px 6px 6px 14px;background:#fff;color:var(--ink);border:1px solid #A0502C;border-radius:12px;box-shadow:var(--shadow)}
+#pwaNew button{flex:none;min-width:44px;padding:0 12px;white-space:nowrap}
+@media print{#pwaNew{display:none}}`
+ document.head.append(css)
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e;pwaShow()})
+window.addEventListener('appinstalled',()=>{pwaPrompt=null;pwaPersist();pwaShow()})
+window.addEventListener('storage',e=>{if(e.key===backupKey)pwaForeign=true})
+if(pwaWeb){
+ // Erst hier, damit beim Öffnen als Datei nichts nachgeladen wird
+ for(const [rel,href] of [['manifest','manifest.webmanifest'],['icon','icons/icon-192.png'],['apple-touch-icon','icons/apple-touch-icon.png']]){const link=document.createElement('link');link.rel=rel;link.href=href;document.head.append(link)}
+ const sw=navigator.serviceWorker
+ if(sw){
+  sw.addEventListener('message',e=>{if(e.data?.type==='neue-fassung'&&e.data.sig!==pwaSign())pwaNotice();pwaShow()})
+  sw.startMessages?.()
+  const check=()=>sw.ready.then(r=>{r.update().catch(()=>{});r.active?.postMessage({type:'pruefen',sig:pwaSign()});pwaShow()})
+  window.addEventListener('load',()=>sw.register('sw.js').then(check).catch(()=>{})) // ohne sw.js läuft alles wie immer
+  window.addEventListener('online',check)
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()})
+  sw.addEventListener('controllerchange',pwaShow)
+ }
 }
 
 render();save();

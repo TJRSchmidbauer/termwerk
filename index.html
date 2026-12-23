@@ -3082,6 +3082,422 @@ function wayOpen(id){
  first?.focus?.({preventScroll:true});$('#modal').scrollTop=0
 }
 
+// Teilen per QR-Code und Link: Die Aufgabe steckt selbst im Link, nichts wird hochgeladen.
+const shareHome='https://tjrschmidbauer.github.io/Termwerkstatt/'
+const shareOps=['add','sub','mul','div','reduce']
+const shareBroken='Der Link ist unvollständig oder beschädigt. Lass ihn dir noch einmal schicken.'
+const shareNewer='Dieser Link stammt aus einer neueren Fassung.'
+const shareUnknown='Diese Aufgabe kennt deine Fassung noch nicht.'
+let shareText=()=>null // Textaufgaben: id → {title,prompt,open()} oder null
+
+// Zeile vom Blatt als Ausdruck, den parse wieder gleich liest (str allein verliert Dezimalzahlen und Brüche)
+function shareNode(a){
+ if(!a)return a
+ if(a.t==='n'){
+  if(a.d===1)return a
+  const x=Math.abs(a.n)/a.d
+  const plain=10**6%a.d===0?{t:'v',v:String(x)}:B('div',N(Math.abs(a.n)),N(a.d))
+  return a.n<0?{t:'neg',a:plain}:plain
+ }
+ if(!a.a)return a
+ let right=shareNode(a.b)
+ if(a.t==='mul'&&right?.t==='div')right=U('group',right) // sonst läse parse (x·1)/3
+ return a.b?B(a.t,shareNode(a.a),right):U(a.t,shareNode(a.a))
+}
+const shareExpr=e=>estr({r:e.r,l:shareNode(e.l),h:shareNode(e.h)})
+
+// Aufgaben der Sammlung reisen als Nummer mit Prüfwert. Er bleibt nur gleich, solange diese Rechnung gleich bleibt.
+function shareMark(q){
+ let h=0x811c9dc5
+ for(const c of JSON.stringify([q.title,q.prompt,q.starts]))h=Math.imul(h^c.codePointAt(0),0x01000193)
+ return ((h>>>0)%36**5).toString(36).padStart(5,'0')
+}
+// Passt die Nummer nicht mehr, entscheidet der Prüfwert
+const shareBankFind=q=>bankItems[q.n]&&shareMark(bankItems[q.n])===q.f?bankItems[q.n]:bankItems.find(x=>shareMark(x)===q.f)
+
+// Alles aus Links ist fremd: nur bekannte Felder mit geprüftem Typ und begrenzter Länge
+function shareCheck(items){
+ const need=(ok,text='Diese Angaben lassen sich nicht teilen.')=>{if(!ok)throw Error(text)}
+ const list=(x,min,max,text)=>(need(Array.isArray(x)&&x.length>=min&&x.length<=max,text),x)
+ const text=x=>(need(typeof x==='string'),need(x.length<=400,'Ein Text ist länger als 400 Zeichen.'),x)
+ const expr=x=>{
+  need(typeof x==='string');need(x.length<=200,'Ein Ausdruck ist länger als 200 Zeichen.')
+  try{safe(parse(x))}catch{need(false,'Ein Ausdruck lässt sich nicht lesen.')}
+  return x
+ }
+ const id=x=>(need(typeof x==='string'&&/^[\w-]{1,80}$/.test(x)),x)
+ need(Array.isArray(items))
+ // Im Link stehen aufeinanderfolgende Sammlungsaufgaben zusammengefasst
+ const flat=items.flatMap(q=>q?.k==='b'&&q.l!==undefined?list(q.l,1,30).map(x=>(list(x,2,2),{k:'b',n:x[0],f:x[1]})):[q])
+ return list(flat,1,30,'In einen Link passen 1 bis 30 Aufgaben.').map(q=>{
+  need(wayObj(q))
+  if(q.k==='b'){need(Number.isInteger(q.n)&&q.n>=0&&q.n<10000&&typeof q.f==='string'&&/^[0-9a-z]{5}$/.test(q.f));return {k:'b',n:q.n,f:q.f}}
+  if(q.k==='w'||q.k==='x')return {k:q.k,id:id(q.id)}
+  if(q.k==='r'){
+   const lines=list(q.l,1,40,'In einen Link passen höchstens 40 Zeilen.').map(l=>(list(l,2,2),[expr(l[0]),text(l[1])]))
+   return q.t===undefined?{k:'r',l:lines}:{k:'r',t:text(q.t),l:lines}
+  }
+  need(q.k==='a')
+  const out={k:'a',t:text(q.t),p:text(q.p),s:list(q.s,1,3).map(expr),h:text(q.h)}
+  if(q.g!==undefined){
+   out.g=expr(q.g)
+   const from=parse(out.s[0]),to=parse(out.g)
+   need(out.s.length===1&&!eq(from,to)&&equivalent(from,to),'Das Ziel passt nicht zum Startterm.')
+  }
+  if(q.o!==undefined)out.o=list(q.o,1,shareOps.length).map(o=>(need(shareOps.includes(o)),o))
+  return out
+ })
+}
+function shareEncode(items){
+ const packed=[]
+ for(const q of shareCheck(items)){
+  if(q.k!=='b')packed.push(q)
+  else if(packed.at(-1)?.k==='b')packed.at(-1).l.push([q.n,q.f])
+  else packed.push({k:'b',l:[[q.n,q.f]]})
+ }
+ const bytes=new TextEncoder().encode(JSON.stringify({v:1,i:packed}))
+ let raw='';for(const b of bytes)raw+=String.fromCharCode(b)
+ return '#t1='+btoa(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+}
+// Nimmt den ganzen Link oder nur den Teil ab #
+function shareDecode(string){
+ const found=/#t(\d+)=([\w-]*)/.exec(String(string).trim())
+ if(!found)throw Error('Das ist kein Link aus Termwerk.')
+ if(found[1]!=='1')throw Error(shareNewer)
+ if(found[2].length>1800)throw Error('Der Link ist zu lang.')
+ let data
+ try{
+  const raw=atob(found[2].replace(/-/g,'+').replace(/_/g,'/'))
+  data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(raw,c=>c.charCodeAt(0))))
+ }catch{throw Error(shareBroken)}
+ if(!wayObj(data)||typeof data.v!=='number')throw Error(shareBroken)
+ if(data.v!==1)throw Error(data.v>1?shareNewer:shareBroken)
+ try{return shareCheck(data.i)}catch{throw Error('Der Link enthält ungültige Angaben.')}
+}
+function shareLink(items){
+ const web=typeof location!=='undefined'&&/^https?:$/.test(location.protocol)
+ const link=(web?location.origin+location.pathname:shareHome)+shareEncode(items)
+ if(link.length>1800)throw Error('Das ist zu viel für einen Link. Teile weniger auf einmal.')
+ return link
+}
+
+// QR-Code nach ISO/IEC 18004: Byte-Modus, Fehlerkorrektur M, Version 1 bis 25
+// Aus der Norm: Prüfwörter je Block, Zahl der Blöcke, Mittelpunkte der Ausrichtungsmuster je Version
+const shareQREcc=[10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28]
+const shareQRBlocks=[1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21]
+const shareQRCentres=['','6 18','6 22','6 26','6 30','6 34','6 22 38','6 24 42','6 26 46','6 28 50','6 30 54','6 32 58','6 34 62',
+ '6 26 46 66','6 26 48 70','6 26 50 74','6 30 54 78','6 30 56 82','6 30 58 86','6 34 62 90',
+ '6 28 50 72 94','6 26 50 74 98','6 30 54 78 102','6 28 54 80 106','6 32 58 84 110']
+// Suchmuster samt hellem Trennstreifen und Ausrichtungsmuster als Zeichnung
+const shareQRFinder=['.........','.#######.','.#.....#.','.#.###.#.','.#.###.#.','.#.###.#.','.#.....#.','.#######.','.........']
+const shareQRAligner=['#####','#...#','#.#.#','#...#','#####']
+// Plätze der Formatangabe, Bit 0 bis 14, beide Ausfertigungen [Spalte, Zeile]; negative Werte zählen vom anderen Rand
+const shareQRFormat=[
+ [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]],
+ [[-1,8],[-2,8],[-3,8],[-4,8],[-5,8],[-6,8],[-7,8],[-8,8],[8,-7],[8,-6],[8,-5],[8,-4],[8,-3],[8,-2],[8,-1]]]
+// Masken 000 bis 111 für Zeile i und Spalte j: umgedreht wird, wo das Ergebnis 0 ist
+const shareQRMasks=[(i,j)=>(i+j)%2,i=>i%2,(i,j)=>j%3,(i,j)=>(i+j)%3,(i,j)=>(Math.floor(i/2)+Math.floor(j/3))%2,(i,j)=>i*j%2+i*j%3,(i,j)=>(i*j%2+i*j%3)%2,(i,j)=>((i+j)%2+i*j%3)%2]
+const shareQRBin=(value,length)=>value.toString(2).padStart(length,'0')
+
+// Rechnen in GF(256) zum Polynom x^8+x^4+x^3+x^2+1 über Potenz- und Logarithmentafel
+const shareQRExp=[],shareQRLog=[]
+for(let i=0,x=1;i<255;i++){shareQRExp[i]=x;shareQRLog[x]=i;x*=2;if(x>255)x^=0x11d}
+const shareQRTimes=(a,b)=>a&&b?shareQRExp[(shareQRLog[a]+shareQRLog[b])%255]:0
+// Prüfwörter: Rest der Daten·x^n bei Division durch (x−α^0)(x−α^1)…(x−α^(n−1)), höchste Potenz zuerst
+function shareQRRest(data,n){
+ let divisor=[1]
+ for(let i=0;i<n;i++){
+  const product=[...divisor,0]
+  divisor.forEach((c,k)=>product[k+1]^=shareQRTimes(c,shareQRExp[i]))
+  divisor=product
+ }
+ const work=[...data,...Array(n).fill(0)]
+ for(let i=0;i<data.length;i++){
+  const lead=work[i]
+  divisor.forEach((c,k)=>work[i+k]^=shareQRTimes(c,lead))
+ }
+ return work.slice(data.length)
+}
+// BCH-Sicherung für Format- und Versionsangabe: Wert, dahinter der Rest der Polynomdivision
+function shareQRGuard(value,divisor,length){
+ let rest=value<<length
+ for(let bit=30;bit>=length;bit--)if(rest>>>bit&1)rest^=divisor<<(bit-length)
+ return value<<length|rest
+}
+
+// Raster mit allen festen Mustern; null ist ein freies Datenfeld
+function shareQRFrame(v){
+ const size=17+4*v,grid=Array.from({length:size},()=>Array(size).fill(null))
+ const stamp=(picture,left,top)=>picture.forEach((row,dy)=>[...row].forEach((c,dx)=>{
+  if(grid[top+dy]?.[left+dx]!==undefined)grid[top+dy][left+dx]=c==='#'?1:0
+ }))
+ for(const [left,top] of [[-1,-1],[size-8,-1],[-1,size-8]])stamp(shareQRFinder,left,top)
+ const centres=shareQRCentres[v-1].split(' ').filter(Boolean).map(Number)
+ for(const x of centres)for(const y of centres)if(grid[y][x]===null)stamp(shareQRAligner,x-2,y-2) // nicht in den Ecken
+ for(let i=8;i<size-8;i++)grid[6][i]=grid[i][6]=i%2?0:1
+ for(const places of shareQRFormat)for(const [x,y] of places)grid[(y+size)%size][(x+size)%size]=0 // freihalten
+ grid[size-8][8]=1
+ // Versionsangabe ab Version 7: 6×3 Felder oben rechts und gespiegelt unten links
+ if(v>6){
+  const info=shareQRGuard(v,0x1f25,12)
+  for(let bit=0;bit<18;bit++){const long=Math.floor(bit/3),short=size-11+bit%3;grid[long][short]=grid[short][long]=info>>>bit&1}
+ }
+ return grid
+}
+// Reihenfolge der Datenfelder: Spaltenpaare von rechts (ohne die Taktspalte 6), abwechselnd auf und ab
+function shareQRPath(grid){
+ const rows=[...grid.keys()],columns=rows.filter(x=>x!==6).reverse(),path=[]
+ for(let pair=0;pair<columns.length/2;pair++){
+  for(const y of pair%2?rows:[...rows].reverse())for(const x of columns.slice(2*pair,2*pair+2))if(grid[y][x]===null)path.push([x,y])
+ }
+ return path
+}
+// Bitfolge für die Datenfelder in der kleinsten passenden Version
+function shareQRStream(text){
+ const bytes=[...new TextEncoder().encode(String(text))]
+ for(let v=1;v<=25;v++){
+  const grid=shareQRFrame(v),path=shareQRPath(grid)
+  const checks=shareQREcc[v-1],count=shareQRBlocks[v-1],room=Math.floor(path.length/8)-checks*count
+  let bits='0100'+shareQRBin(bytes.length,v<10?8:16)+bytes.map(b=>shareQRBin(b,8)).join('')
+  if(bits.length>8*room)continue
+  bits+='0000'.slice(0,8*room-bits.length) // Endekennung
+  const words=(bits.match(/.{1,8}/g)).map(b=>parseInt(b.padEnd(8,'0'),2))
+  for(let i=0;words.length<room;i++)words.push(i%2?0x11:0xec) // Füllwörter
+  // Daten gleichmäßig auf Blöcke verteilen, die letzten bekommen je ein Wort mehr
+  const blocks=[]
+  for(let i=0,at=0;i<count;i++){const length=Math.floor(room/count)+(i<count-room%count?0:1);blocks.push(words.slice(at,at+=length))}
+  // Verschränken: erst von jedem Block das erste Wort, dann das zweite und so weiter
+  const weave=lists=>Array.from({length:Math.max(...lists.map(l=>l.length))},(_,i)=>lists.flatMap(l=>i<l.length?[l[i]]:[])).flat()
+  const stream=[...weave(blocks),...weave(blocks.map(b=>shareQRRest(b,checks)))].map(w=>shareQRBin(w,8)).join('')
+  return {grid,path,stream}
+ }
+ throw Error('Der Text ist zu lang für einen QR-Code.')
+}
+// Gleiche Felder am Stück: [{dark,length}]
+function shareQRRuns(line){
+ const runs=[]
+ for(const dark of line){
+  if(runs.at(-1)?.dark===dark)runs.at(-1).length++
+  else runs.push({dark,length:1})
+ }
+ return runs
+}
+// Strafpunkte der Norm, je kleiner, desto besser lesbar
+function shareScore(m){
+ let score=0
+ for(const line of [...m,...m.map((_,x)=>m.map(row=>row[x]))]){
+  const runs=shareQRRuns(line)
+  runs.forEach((run,i)=>{
+   if(run.length>=5)score+=3+run.length-5
+   // Scheinsuchmuster 1:1:3:1:1 mit vier hellen Feldern davor oder danach; der Rand zählt als hell
+   if(run.dark&&[1,1,3,1,1].every((length,k)=>runs[i+k]?.length===length)&&(i<2||runs[i-1].length>=4||i+6>=runs.length||runs[i+5].length>=4))score+=40
+  })
+ }
+ let dark=0
+ m.forEach((row,y)=>row.forEach((field,x)=>{
+  dark+=field
+  if(x&&y&&[row[x-1],m[y-1][x],m[y-1][x-1]].every(other=>other===field))score+=3 // 2×2 gleich
+ }))
+ return score+10*Math.floor(Math.abs(100*dark/(m.length*m.length)-50)/5)
+}
+function shareQR(text){
+ const {grid,path,stream}=shareQRStream(text),size=grid.length
+ // Jede Maske als eigenes Raster ausführen und das mit den wenigsten Strafpunkten nehmen
+ const candidates=shareQRMasks.map((rule,mask)=>{
+  const m=grid.map(row=>[...row])
+  path.forEach(([x,y],i)=>m[y][x]=(stream[i]==='1'?1:0)^(rule(y,x)===0?1:0))
+  const format=shareQRGuard(mask,0x537,10)^0x5412 // Stufe M ist 00, dahinter die Maske
+  for(const places of shareQRFormat)places.forEach(([x,y],bit)=>m[(y+size)%size][(x+size)%size]=format>>>bit&1)
+  return {m,score:shareScore(m)}
+ })
+ return {size,modules:candidates.reduce((best,c)=>c.score<best.score?c:best).m}
+}
+// Schwarz auf Weiß mit 4 Feldern Ruhezone
+function shareSVG(text){
+ const {size,modules}=shareQR(text)
+ let d=''
+ modules.forEach((row,y)=>{for(const run of row.join('').matchAll(/1+/g))d+='M'+(run.index+4)+' '+(y+4)+'h'+run[0].length+'v1h-'+run[0].length+'z'})
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(size+8)+' '+(size+8)+'" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="'+d+'"/></svg>'
+}
+
+// Fenster zum Teilen
+const shareButton=(call,label='Als QR-Code teilen')=>'<button type="button" class="share-btn" onclick="'+call+'">'+label+'</button>'
+let shareShown=null // Link im offenen Fenster
+function shareOpen(items,titel='Teilen'){
+ let link,svg=''
+ try{link=shareLink(items)}catch(e){openModal(titel,'','<p class="hint error" role="alert">'+esc(e.message)+'</p>',null);return}
+ try{svg=shareSVG(link)}catch{}
+ shareShown={link,titel,svg}
+ openModal(titel,'','<p>Der Code enthält die Aufgabe selbst. Es wird nichts hochgeladen.</p>'+
+  (svg?'<div class="share-code">'+svg+'</div>':'<p class="hint" role="alert">Für einen QR-Code ist das zu viel. Kopiere den Link oder teile weniger auf einmal.</p>')+
+  '<div class="inline share-actions">'+(svg?shareButton('shareBig()','Groß anzeigen'):'')+shareButton('shareCopy()','Link kopieren')+
+  (typeof navigator!=='undefined'&&navigator.share?shareButton('shareSend()','Teilen'):'')+'</div><p id="shareSaid" aria-live="polite"></p>'+
+  '<input type="text" id="shareUrl" readonly aria-label="Link" value="'+esc(link)+'" onfocus="this.select()">',null)
+}
+// Zweiter Dialog über dem Fenster: Esc schließt nur ihn
+function shareBig(){
+ if(!shareShown?.svg)return
+ const big=document.createElement('dialog')
+ big.id='shareBig';big.setAttribute('aria-label','QR-Code groß')
+ big.innerHTML=shareShown.svg+'<button type="button">Schließen</button>'
+ big.onclose=()=>big.remove()
+ document.body.append(big);big.showModal()
+ big.querySelector('button').onclick=()=>big.close()
+}
+async function shareCopy(){
+ const field=$('#shareUrl'),said=$('#shareSaid') // kein Toast: er läge hinter dem Fenster
+ try{await navigator.clipboard.writeText(field.value)}catch{
+  field.select()
+  if(!document.execCommand('copy')){said.textContent='Markiere den Link und kopiere ihn selbst.';return}
+ }
+ said.textContent='Link kopiert.'
+}
+async function shareSend(){
+ try{await navigator.share({title:'Termwerk: '+shareShown.titel,url:shareShown.link})}
+ catch(e){if(e.name!=='AbortError')$('#shareSaid').textContent='Teilen ging nicht. Kopiere den Link.'}
+}
+const shareBankItem=q=>({k:'b',n:q.id,f:shareMark(q)})
+const shareBank=id=>shareOpen([shareBankItem(bankItems[id])],'Aufgabe teilen')
+const shareWay=id=>shareOpen([{k:'w',id}],'Aufgabe teilen')
+const shareSheet=()=>shareOpen(sheet5.map(shareBankItem),'Arbeitsblatt teilen')
+function shareCustom(j){
+ const q=state.custom[j]
+ shareOpen([{k:'a',t:q.title,p:'',s:[q.start],h:q.help,g:q.goal,o:q.allowed}],'Aufgabe teilen')
+}
+// Gelöster Weg eines Blocks. Die üblichen Begründungen bleiben weg, das spart Platz im Code.
+function shareBlock(id){
+ const b=find(id);if(!b?.steps)return
+ const title=b.assignment?.title??b.share?.title
+ const lines=b.steps.map((s,i)=>{
+  let why=s.why===(i?'Rechenoperation ausführen':'Start')?'':String(s.why??'')
+  if(s.warning&&!why.includes('nicht'))why+=' (nicht geprüft)'
+  return [shareExpr(s.e),why.slice(0,400)]
+ })
+ shareOpen([{k:'r',...(title&&{t:String(title).slice(0,400)}),l:lines}],'Rechenweg teilen')
+}
+
+// Empfang
+let shareItems=[],shareError=''
+function shareReceive(string){
+ try{
+  // dieselbe Aufgabe nur einmal: zwei gleiche Karten hätten dieselben Eingabefelder
+  const key=q=>q.k==='b'&&(shareBankFind(q)?.id??q.f)
+  shareItems=shareDecode(string).filter((q,i,all)=>q.k!=='b'||all.findIndex(o=>key(o)===key(q))===i);shareError=''
+ }catch(e){shareItems=[];shareError=e.message}
+}
+const shareSearch=q=>q.k==='w'&&wayTask(q.id)?.format==='fehlersuche'
+const sharePlaceable=q=>q.k==='a'||q.k==='r'||q.k==='w'&&!!wayTask(q.id)&&!shareSearch(q)||q.k==='b'&&!!shareBankFind(q)
+function shareBlocksFor(q){
+ if(q.k==='w')return [wayBlock(wayTask(q.id))]
+ if(q.k==='b'){ // wie „Auf Arbeitsfläche öffnen“ in der Sammlung
+  const item=shareBankFind(q),[year,code,name]=bankTopics[item.topic]
+  return [{id:uid(),kind:'note',text:'Klasse '+year+' · '+code+' · AFB '+'I'.repeat(item.afb)+'\n'+item.title+'\n'+item.prompt},...item.starts.map(s=>({...mathblock(s),subject:name}))]
+ }
+ if(q.k==='r'){
+  const steps=q.l.map(([text,why],i)=>({e:safe(parse(text)),why:why||(i?'Rechenoperation ausführen':'Start'),...(/nicht (geprüft|als äquivalent)/.test(why)&&{warning:true})}))
+  // Befehle auf beiden Seiten wiedererkennen: parse setzt Klammern, die den Vergleich sonst stören
+  const same=(a,b)=>eq(un(a),un(b))
+  steps.forEach((s,i)=>{
+   const before=steps[i-1]?.e,{l,h,r}=s.e
+   if(r&&before?.r&&['add','sub','mul','div'].includes(l.t)&&l.t===h.t&&same(l.a,before.l)&&same(h.a,before.h)&&same(l.b,h.b))s.command9={op:l.t,a:un(l.b)}
+  })
+  return [{id:uid(),kind:'math',steps,share:{title:q.t||'Gelöster Weg',help:''}}]
+ }
+ const note=q.p?[{id:uid(),kind:'note',text:(q.t?q.t+'\n':'')+q.p}]:[]
+ if(q.g!==undefined){
+  const b=mathblock(q.s[0])
+  b.assignment={title:q.t||'Aufgabe',grade:'',start:q.s[0],goal:q.g,help:q.h,allowed:[...(q.o??shareOps)]}
+  return [...note,b]
+ }
+ return [...note,...q.s.map((s,i)=>({...mathblock(s),...(q.t&&{subject:q.t}),...(!i&&(q.t||q.h)&&{share:{title:q.t,help:q.h}})}))]
+}
+// Ergänzt das Blatt; ein Rückgängig nimmt alles wieder weg
+function shareLay(list){
+ const blocks=list.flatMap(shareBlocksFor);if(!blocks.length)return
+ go('board') // erst auf dem sichtbaren Blatt ist ein freier Platz messbar
+ checkpoint()
+ for(const b of blocks){Object.assign(b,placement());state.blocks.push(b);render();if(wayClear(b))render()}
+ active=(blocks.find(b=>b.kind==='math')??blocks[0]).id;selected=null;render();scrollActive();save()
+}
+function shareAdd(i){
+ const q=shareItems[i];if(!q)return
+ if(q.k==='x')return shareText(q.id)?.open()
+ if(q.k==='w')return shareSearch(q)?wayOpen(q.id):wayStart(q.id)
+ shareLay([q])
+}
+function shareAll(){
+ const single=shareItems.some(q=>shareSearch(q)||q.k==='x'&&shareText(q.id))
+ shareLay(shareItems.filter(sharePlaceable))
+ if(single)msg('Nicht alles liegt auf dem Blatt. Den Rest öffnest du unter „Aufgabe öffnen“ einzeln.')
+}
+const shareShow=s=>'<div class="formulaPreview share-formula">'+formula(safe(parse(s)),false)+'</div>'
+function shareCard(q,i){
+ const add=label=>'<div class="inline"><button type="button" class="primary" onclick="shareAdd('+i+')">'+label+'</button></div>'
+ const card=(title,body)=>'<article class="tile share-card"><h3>'+esc(title)+'</h3>'+body+'</article>'
+ const unknown=card('Unbekannte Aufgabe','<p>'+shareUnknown+'</p>')
+ if(q.k==='b'){ // Karte wie in der Sammlung, nur der Knopf zum Blatt führt hierher zurück
+  const item=shareBankFind(q)
+  if(!item)return card('Unbekannte Aufgabe','<p>Diese Aufgabe kennt deine Fassung nicht.</p>')
+  return bankCard(item).replace('tile bank-task','tile bank-task share-card').replace(/<button class="bank-load"[^>]*>[^<]*<\/button>/,()=>'<button type="button" class="primary bank-load" onclick="shareAdd('+i+')">Auf dem Blatt rechnen</button>')
+ }
+ if(q.k==='a')return card(q.t||'Aufgabe',(q.p?'<p>'+esc(q.p)+'</p>':'')+q.s.map(shareShow).join('')+add('Auf dem Blatt rechnen'))
+ if(q.k==='r')return card(q.t||'Gelöster Weg',q.l.map(([text,why])=>shareShow(text)+(why?'<small>'+esc(why)+'</small>':'')).join('')+add('Auf das Blatt legen'))
+ if(q.k==='w'){const task=wayTask(q.id);return task?card(task.title,'<p>'+esc(task.prompt)+'</p>'+shareShow(task.start)+add(shareSearch(q)?'Rechnung prüfen':'Auf dem Blatt rechnen')):unknown}
+ const task=shareText(q.id)
+ return task?card(task.title,'<p>'+esc(task.prompt)+'</p>'+add('Aufgabe öffnen')):unknown
+}
+function sharePage(){
+ const many=shareItems.filter(sharePlaceable).length>1
+ $('#root').innerHTML='<section class="viewpage share-page"><h1>Aufgaben für dich</h1>'+
+  (shareError?'<p class="hint error" role="alert">'+esc(shareError)+'</p>':'')+
+  (shareItems.length?'<p>Auf dein Blatt kommt nur, was du antippst. Dein Blatt bleibt erhalten.</p><div class="grid">'+shareItems.map(shareCard).join('')+'</div>':'')+
+  (many?'<div class="inline share-all"><button type="button" class="primary" onclick="shareAll()">Alle auf das Blatt</button></div>':'')+
+  '<form class="tile share-paste" onsubmit="shareRead();return false"><label for="sharePaste">Link einfügen</label><div class="inline"><input type="text" id="sharePaste" autocomplete="off" spellcheck="false"><button type="submit">Öffnen</button></div><p>Einen QR-Code scannst du mit der Kamera-App deines Geräts.</p></form></section>'
+}
+function shareRead(){shareReceive($('#sharePaste').value);render()}
+routes5.shared=sharePage
+menus9.nav.Unterricht.push(['Aufgabe öffnen','shared'])
+
+// Knöpfe an Karten, eigenen Aufgaben, Arbeitsblatt und Zeilenmenü
+const shareWayCard=wayCard
+wayCard=function(task){return shareWayCard(task).replace(/<\/div><\/article>$/,()=>shareButton('shareWay('+wayId(task)+')')+'</div></article>')}
+const shareBankCard=bankCard
+bankCard=function(item){return shareBankCard(item).replace(/<\/article>$/,()=>shareButton('shareBank('+item.id+')')+'</article>')}
+const shareSheetShow=showSheet5
+showSheet5=function(sol){shareSheetShow(sol);$('#sheet5 .inline')?.insertAdjacentHTML('beforeend',shareButton('shareSheet()'))}
+const shareTeacher=twTeacher
+twTeacher=function(i=-1){
+ shareTeacher(i)
+ Array.from(document.querySelectorAll('.viewpage article button')).filter(b=>b.textContent==='Nur Aufgabe exportieren').forEach((el,j)=>el.insertAdjacentHTML('afterend',shareButton('shareCustom('+j+')')))
+}
+const shareLineMenu=lineMenu
+lineMenu=function(id,i){
+ shareLineMenu(id,i)
+ if(find(id)?.steps?.[i])$('#modal .inline')?.insertAdjacentHTML('beforeend',shareButton('shareBlock('+esc(JSON.stringify(id))+')','Rechenweg als QR-Code zeigen'))
+}
+// Kasten mit Titel und Hinweis unter geteilten Rechnungen
+const shareBlockHTML=blockHTML
+blockHTML=function(b){
+ const h=shareBlockHTML(b),q=b.share
+ if(!q||b.assignment)return h
+ return h.replace('</article>',()=>'<div class="hint share-box"><b>'+esc(q.title??'')+'</b>'+(q.help?wayFold('Hinweis',q.help):'')+'</div></article>')
+}
+
+// Link beim Laden oder später: nur Vorschau, danach verschwindet er aus der Adresszeile
+function shareHash(){
+ if(typeof location==='undefined'||!/^#t\d+=/.test(location.hash))return false
+ shareReceive(location.hash)
+ try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+ return true
+}
+if(shareHash())view='shared' // gezeichnet wird mit der letzten Zeile
+window.addEventListener('hashchange',()=>{
+ if(!shareHash())return
+ $('#shareBig')?.close?.()
+ if($('#modal').open)closeModal()
+ go('shared')
+})
+
 render();save();
 </script><style id="identity11">
 @media screen{
@@ -3183,4 +3599,27 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .board6 .board .block.math:has(.way-box) .steplabel{width:0;min-width:100%}
 }
 @media screen and (max-width:359px){.board6 .board .block.math:has(.way-box) .stepbody .formula{font-size:20px}}
+/* Teilen */
+.share-code svg,#shareBig svg{display:block;background:#fff}
+.share-code svg{width:min(100%,420px,46vh);height:auto;margin:8px auto}
+#modal:has(.share-actions){padding-bottom:0}
+#modal:has(.share-actions) .modalfoot{position:sticky;bottom:0;margin:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:#fff}
+.share-actions{margin:8px 0}
+.share-actions button{flex:1 1 140px}
+#shareSaid{margin:4px 0;min-height:1em}
+#shareUrl{width:100%;font-size:16px}
+#shareBig{width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100vh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#fff}
+#shareBig[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#shareBig svg{width:min(100vw,calc(100vh - 56px));width:min(100vw,calc(100dvh - 56px));height:auto}
+#shareBig button{margin:4px;padding:8px 24px}
+.share-card:not(.bank-task){overflow-wrap:anywhere}
+.share-formula .formula{font-size:21px;gap:4px;flex-wrap:wrap;pointer-events:none}
+.share-formula .formula .side,.share-formula .formula .node{min-width:0;max-width:100%;flex-wrap:wrap}
+.share-card small{display:block;color:var(--muted)}
+.share-all{margin:14px 0}
+.share-paste{margin-top:18px}
+.share-paste input{flex:1 1 220px;min-width:0;font-size:16px}
+.share-box{width:0;min-width:100%;white-space:normal;overflow-wrap:anywhere}
+.share-box summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer}
+@media print{.share-btn{display:none!important}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

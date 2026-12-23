@@ -144,6 +144,36 @@ async function show(browser,size){
  await scrollTo(0)
  await page.evaluate(()=>{beamFit();beamFit()});await frame()
  assert.deepEqual(await look(),seen[0])
+ // neu messen (Begründungen, Fenstergröße) hält die oberste sichtbare Zeile jeder Spalte bzw. Seite fest
+ const tops=()=>page.evaluate(()=>{
+  const d=document.querySelector('#beam'),cols=[...d.querySelectorAll('.beam-col')],flow=matchMedia('(max-width:699px),(max-height:500px)').matches
+  return (flow?[d.querySelector('.beam-scroll')]:[...d.querySelectorAll('.beam-lines')]).map(box=>{
+   const r=box.getBoundingClientRect(),top=r.top+(flow?d.querySelector('.beam-nav').offsetHeight:0)
+   const rows=[...box.querySelectorAll('.beam-line,.beam-cmd')],id=e=>cols.indexOf(e.closest('.beam-col'))+':'+(e.dataset.line??'cmd')
+   const first=rows.find(e=>e.getBoundingClientRect().bottom>top+4)
+   return {first:first&&id(first),scrolled:box.scrollTop>0,end:box.scrollHeight-box.clientHeight-box.scrollTop<2,
+    visible:rows.filter(e=>{const q=e.getBoundingClientRect();return q.bottom>top+4&&q.top<r.bottom}).map(id)}
+  })
+ })
+ const keeps=async(what,change)=>{
+  const was=await tops();await change();await frame()
+  const now=await tops()
+  was.forEach((x,i)=>{if(!x.scrolled)return
+   if(now[i].end)assert(now[i].visible.includes(x.first),size.width+'x'+size.height+' '+what+': '+x.first+' nicht mehr zu sehen')
+   else assert.equal(now[i].first,x.first,size.width+'x'+size.height+' '+what+', Bereich '+i)
+  })
+ }
+ const why=()=>page.evaluate(()=>document.querySelector('#beam [data-beam=why]').click())
+ const resize=(width,height)=>async()=>{await page.setViewportSize({width,height});await frame();await frame()}
+ for(const part of [.4,.7]){
+  await scrollTo(part)
+  if(size.width<1920)assert((await tops()).some(x=>x.scrolled))
+  await keeps('Fenster höher',resize(size.width,size.height+80))
+  await keeps('Fenster zurück',resize(size.width,size.height))
+  await keeps('Begründungen aus',why)
+  await keeps('Begründungen an',why)
+ }
+ await scrollTo(0)
  // Aufdecken holt eine neue Zeile ins Bild, auch untereinander
  await s.in('Alles verdecken')
  for(let i=1;i<=7;i++){

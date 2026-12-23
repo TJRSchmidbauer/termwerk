@@ -3766,11 +3766,35 @@ function beamPaint(){
  if(col>=0)(lists[col].querySelector('[data-line="'+line+'"]')??beamFind('.beam-stage')).focus()
  beamMore()
 }
+// Beim neuen Umbruch ändern sich die Höhen. Deshalb merkt sich jeder Scrollbereich nicht Pixel,
+// sondern seine oberste sichtbare Zeile: Abstand zum Rand oder, wenn angeschnitten, den Anteil darüber.
+const beamEdge=box=>box.getBoundingClientRect().top+(box.matches('.beam-scroll')?beamFind('.beam-nav').offsetHeight:0)
+function beamAnchors(){
+ const columns=[...beam.d.querySelectorAll('.beam-col')]
+ return [...beamLists(),beamFind('.beam-scroll')].flatMap(box=>{
+  if(box.scrollTop<=0)return []
+  const edge=beamEdge(box),row=[...box.querySelectorAll('.beam-line,.beam-cmd')].find(e=>e.getBoundingClientRect().bottom>edge+8)
+  if(!row)return []
+  const r=row.getBoundingClientRect(),off=r.top-edge
+  return [{box,column:columns.indexOf(row.closest('.beam-col')),line:row.dataset.line,cut:off<0,off:off<0?off/r.height:off}]
+ })
+}
+function beamRestore(anchors){
+ for(const {box,column,line,cut,off} of anchors){
+  const home=column<0?beamFind('.beam-common'):beam.d.querySelectorAll('.beam-col')[column]
+  const row=home?.querySelector(line===undefined?'.beam-cmd':'[data-line="'+line+'"]')
+  if(!row)continue
+  const r=row.getBoundingClientRect()
+  box.scrollTop+=r.top-beamEdge(box)-(cut?off*r.height:off)
+ }
+ beamMore()
+}
 // Größte Schrift, bei der alle vollständigen Wege ohne Scrollen passen, mindestens 24 px.
 // Gemessen wird mit allen Zeilen; danach bleiben nur die aufgedeckten im Dokument.
 function beamFit(){
  const d=beam.d,stage=beamFind('.beam-stage'),lists=beamLists()
  const stacked=matchMedia('(max-width:699px)').matches,flow=stacked||matchMedia('(max-height:500px)').matches
+ const anchors=beamAnchors() // vor dem Messen: danach ist die Stelle verloren
  lists.forEach((list,i)=>list.innerHTML=beamRows(beam.ways[i],beam.from,beam.ways[i].steps.length,beam.marks[i],beam.reasons))
  const boxes=[...lists,stage]
  const fits=px=>{
@@ -3789,6 +3813,7 @@ function beamFit(){
  if(!search()){d.classList.add('beam-wrap');if(flow||!search())fits(24)}
  beamRoom()
  beamPaint()
+ beamRestore(anchors)
 }
 const beamResize=()=>{if(beam?.ways)beamFit()}
 // Deckt in den genannten Spalten eine Zeile auf (1) oder zu (-1)

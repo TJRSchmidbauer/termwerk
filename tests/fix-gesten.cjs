@@ -24,4 +24,15 @@ refused('sqrt(x)=3','la','Wurzel');refused('abs(x)+1=4','laa','Betrag');refused(
 applied('x^2+3=12','la','- x^2');applied('2x^2=18','la','/2')
 assert(drop('x^2=9','lb').startsWith('') && !drop('x^2=9','lb').startsWith('!'),'Wurzelfälle bleiben')
 
+// Handschrift: Striche aus Stützpunkten, dicht abgetastet
+const stroke=(...pts)=>{const o=[];for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[u,v]=pts[i],n=Math.ceil(Math.hypot(u-a,v-b)/3);for(let k=0;k<n;k++)o.push([a+(u-a)*k/n,b+(v-b)*k/n])}o.push(pts.at(-1));return o}
+const row=(...s)=>run(`lineGuess(${q(s)}).map(g=>g[0]).join('')`),single=(...s)=>run(`twGuess(${q(s)})[0][0]`)
+const reads=(want,...s)=>{assert.equal(row(...s),want,'Zeile '+want);assert.equal(single(...s),want,'Einzelzeichen '+want)}
+
+// 5: schräge 1 bleibt 1, Schrägstrich und Minus bleiben
+for(const tilt of [0,6,9,11,14]){const dx=70*Math.tan(tilt*Math.PI/180);reads('1',stroke([40+dx,20],[40,90]));reads('1',stroke([40,90],[40+dx,20]))}
+reads('1',stroke([40,20],[46,90]))
+reads('/',stroke([80,20],[40,90]));reads('/',stroke([40,90],[80,20]))
+reads('-',stroke([20,50],[80,53]))
+
 console.log('fix-gesten: alle Prüfungen bestanden')

@@ -1077,7 +1077,18 @@ nextHint=function(){twLog(twTopic(find(active)),2);twHint()}
 const twPatterns={'0':'203040 502020 805040 508020 203040','1':'26 51 59','2':'13 31 71 83 75 19 89','3':'11 81 45 75 87 69 29 18','4':'61 17 97/71 79','5':'81 21 15 55 86 78 49 18','6':'81 42 15 18 39 79 87 65 35 17','7':'11 91 39','8':'54 21 11 33 77 89 29 17 54 83 71 31','9':'75 35 12 31 71 85 69 39','+':'15 95/51 59','-':'15 95','=':'13 93/17 97','x':'11 99/91 19','/':'91 19','(':'81 43 35 47 89',')':'21 63 75 67 29','<':'91 15 99','>':'11 95 19'}
 twPatterns['0']='51 21 13 17 39 79 87 83 71 51'
 function twCloud(strokes){let pts=strokes.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),a=Math.min(...xs),b=Math.min(...ys),w=Math.max(...xs)-a,h=Math.max(...ys)-b,m=Math.max(w,h,1),out=[];for(let line of strokes)for(let i=1;i<line.length;i++){let [x,y]=line[i-1],[u,v]=line[i],n=Math.ceil(30*Math.hypot(u-x,v-y)/m);for(let j=0;j<n;j++)out.push([(x+(u-x)*j/n-a-w/2)/m,(y+(v-y)*j/n-b-h/2)/m])}return out}
+//<tw
+// Ein einzelner gerader Strich wird nach seinem Winkel gelesen: steil = 1, schräg nach rechts oben = /, flach = -
+function twStraight(line){
+ const a=line[0],b=line.at(-1),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
+ if(len<4||line.some(p=>Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)>.08*len*len))return null
+ const deg=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI,rising=dx*dy<0
+ return deg<25?'-':deg>80||rising&&deg>73?'1':rising?'/':null
+}
+//tw>
 function twGuess(lines){let a=twCloud(lines);if(!a.length)return [];let dist=(x,y)=>x.reduce((s,[u,v])=>s+y.reduce((r,[p,q])=>Math.min(r,(p-u)**2+(q-v)**2),2),0)/x.length;return Object.entries(twPatterns).map(([k,v])=>{let b=twCloud(v.split('/').map(l=>l.split(' ').map(p=>[+p[0],+p[1]])));return [k,dist(a,b)+dist(b,a)]}).sort((x,y)=>x[1]-y[1]).slice(0,4)}
+const twShapes=twGuess
+twGuess=function(lines){const res=twShapes(lines),k=lines.length===1&&res.length?twStraight(lines[0]):null;return k?[[k,0],...res.filter(r=>r[0]!==k)].slice(0,4):res}
 function twPen(){let input=$('#entry'),pad=$('#penCanvas'),ctx=pad.getContext('2d'),lines=[],down=false;let pt=e=>{let r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height]};function clear(){lines=[];ctx.clearRect(0,0,pad.width,pad.height);$('#guesses').replaceChildren()}$('#clearPen').onclick=clear;pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);lines.push([pt(e)]);down=true};pad.onpointermove=e=>{if(!down)return;let a=lines.at(-1),p=pt(e);ctx.beginPath();ctx.moveTo(...a.at(-1));ctx.lineTo(...p);ctx.strokeStyle='#2e2a28';ctx.lineWidth=4;ctx.lineCap='round';ctx.stroke();a.push(p)};pad.onpointerup=pad.onpointercancel=()=>{down=false;let g=$('#guesses');g.replaceChildren();for(let [k] of twGuess(lines)){let b=document.createElement('button');b.textContent=k;b.onclick=()=>{input.setRangeText(k,input.selectionStart,input.selectionEnd,'end');input.oninput();clear()};g.append(b)}}}
 const twEntry=entry;entry=function(...args){twEntry(...args);$('#preview').insertAdjacentHTML('afterend','<details class="pen"><summary>Handschrift · Einzelzeichen</summary><p>Schreibe eine Ziffer, x oder ein Rechenzeichen. Tippe den passenden Vorschlag an. Für Potenzen nutze die Tastatur.</p><canvas id="penCanvas" width="300" height="160" style="width:min(100%,300px);touch-action:none;border:1px dashed #a0502c;background:#fbf4ec"></canvas><div class="inline"><span id="guesses"></span><button id="clearPen">Neu schreiben</button></div></details>');twPen()}
 function twShare(i){download('Aufgabe.json',JSON.stringify({title:state.custom[i].title,blocks:[],settings:defaults,custom:[state.custom[i]],ink:[],progress:{}}),'application/json')}

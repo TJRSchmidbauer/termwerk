@@ -29,6 +29,18 @@ checks.lernspuren=async browser=>{
  }
 }
 
+// 2
+checks.schmal=async browser=>{
+ for(const width of [320,339,390]){
+  const page=await open(browser,width,640,true)
+  const r=await page.evaluate(()=>{const body=document.querySelector('.current .stepbody'),five=[...body.querySelectorAll('[data-side=h] .node')].pop(),q=five.getBoundingClientRect()
+   return {need:body.scrollWidth,have:body.clientWidth,hit:five.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))}})
+  assert.ok(r.need<=r.have&&r.hit,width+': '+JSON.stringify(r))
+  for(const title of ['Zeilenmenü','Befehlsstrich schreiben'])await page.locator('.current [title="'+title+'"]').click({trial:true})
+  await page.done()
+ }
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

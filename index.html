@@ -5235,6 +5235,8 @@ function bankSlip(item,raw){
 // Bedienung: Barrierefreiheit, Berührziele und Tastatur
 
 function clearRecords(){if(!confirm('Lokale Lernspuren löschen?'))return;state.records=[];save();twTeacher()}
+// Unter 340 px rücken die Knöpfe der aktuellen Zeile unter die Rechnung, sonst verdecken sie die rechte Seite.
+{const css=document.createElement('style');css.textContent='@media screen and (max-width:339px){.board6 .board .block.math .step.current{flex-wrap:wrap;justify-content:flex-end}.board6 .board .block.math .step.current .stepbody{flex:1 0 100%}}';document.head.append(css)}
 render();save();
 </script><style id="identity11">
 @media screen{

@@ -1745,10 +1745,14 @@ function blocked9(d){
  let e=last(find(d.id)).e
  if(!e.r)return null
  const up=[...d.path].slice(1).map((_,i)=>get(e,d.path.slice(0,i+1)).t)
+ // Teile einer Summe im Term (Zähler, Nenner, Klammer): weder Summand noch Faktor der ganzen Seite.
+ // Ein negativer Summand in Klammern und ein Teilstück der Summe selbst bleiben verschiebbar.
+ const sum=t=>t==='add'||t==='sub',whole=up.every(sum)&&sum(get(e,d.path).t)||wholeTermsWithPaths(e[d.path[0]],d.path[0]).some(t=>d.path.startsWith(t.p)&&[...d.path.slice(t.p.length)].every((_,i)=>get(e,d.path.slice(0,t.p.length+i)).t==='group'))
  if(up.includes('pow'))return 'Basis und Hochzahl gehören zusammen. Ziehe die ganze Potenz oder forme zuerst um.'
  if(up.includes('sqrt'))return 'Das steht unter der Wurzel. Ziehe die ganze Wurzel oder quadriere zuerst.'
  if(up.includes('abs'))return 'Das steht im Betrag. Ziehe den ganzen Betrag.'
  if(up.some(t=>['sin','cos','tan','ln','log'].includes(t)))return 'Das steht in einer Funktion. Ziehe die ganze Funktion.'
+ if(!whole&&up.some(sum))return 'Das ist nur ein Teil einer Summe in diesem Term. Ziehe den ganzen Summanden oder den ganzen Nenner.'
  return null
 }
 function rail9(d){
@@ -1798,11 +1802,13 @@ tryDrop=function(d,dst){
     if(['div','mul'].includes(node.t))prod=true
     if(is(node,'neg')||is(node,'sub')&&p[i]==='b')sg*=-1
    }
-   if(e.r==='='&&is(a,'v')&&p.length>1&&p.endsWith('b')&&is(get(e,p.slice(0,-1)),'div')&&!b.assignment){
+   // Ganzer Nenner (auch eine Klammer): beide Seiten damit multiplizieren
+   if(e.r==='='&&!n&&poly(a)&&p.length>1&&p.endsWith('b')&&is(get(e,p.slice(0,-1)),'div')&&!b.assignment){
     if(window.twPreview)return change(b,{r:e.r,l:B('mul',e.l,a),h:B('mul',e.h,a)})
     return apply9(d,'mul',a)
    }
    if(n?.n&&prod)return apply9(d,inverse?'mul':'div',a)
+   if(prod&&poly(a))throw Error('Das ist ein Faktor, kein Summand. Ziehe den ganzen Term oder teile mit der Rechenleiste auf beiden Seiten.')
    if(poly(a))return apply9(d,sg<0?'add':'sub',a)
   }
   if(dst.path&&target===side){

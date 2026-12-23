@@ -53,4 +53,10 @@ shows('y',P('0,0 0,5 2,7 6,6 8,0','8,0 8,11 6,14 1,13'),.75)
 const bows=[arc(1,5,4,5,-80,80),arc(9,5,4,5,260,100)],openFour=P('1,0 0,9 9,9','7,0 7,14'),closedFour=P('7,14 7,0 0,10 9,10'),baseOne=P('1,4 5,0 5,14','1,14 9,14'),bentY=P('0,0 0,5 2,7 6,6 8,0','8,0 8,11 6,14 1,13')
 for(const ax of [.6,.75,1,1.3]){shows('x',bows,ax);shows('4',openFour,ax);shows('4',closedFour,ax);shows('1',baseOne,ax);shows('y',bentY,ax)}
 
+// 6: Teile einer Summe wirken nicht als Faktor auf die ganze Seite
+for(const [src,p] of [['(2x+3)/(x-1)=4','laab'],['(2x+3)/(x-1)=4','lbab'],['x/2+1/3=5','lba'],['1/(x+1)=2','lbab'],['x+3-3x=1','lba'],['3(x+2)=12','lbab']])refused(src,p,'Teil einer Summe')
+refused('3x=12','lb','Faktor')
+applied('(2x+3)/(x-1)=4','lb','= 4·(x - 1)');applied('1/(x+1)=2','lb','= 2·(x + 1)')
+applied('3x=12','la','= 12/3');applied('3(x+2)=12','la','= 12/3');applied('x/2=5','lb','= 5·2');applied('2x+3=11','lb','= 11 - 3')
+
 console.log('fix-gesten: alle Prüfungen bestanden')

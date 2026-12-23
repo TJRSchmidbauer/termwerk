@@ -3545,15 +3545,24 @@ let beam=null // die offene Ansicht
 const beamReadable=steps=>{try{for(const s of steps){safe(s.e);formula(s.e,false)}return steps.length>0}catch{return false}}
 function beamSources(){
  const sheet=state.blocks.filter(b=>b.kind==='math'&&b.steps?.length&&beamReadable(b.steps))
-  .map((b,i)=>({key:'b:'+b.id,title:String(b.assignment?.title??b.share?.title??'Rechnung '+(i+1)),steps:b.steps,task:b.assignment?.way}))
+  .map((b,i)=>({key:'b:'+b.id,title:String(b.assignment?.title||b.share?.title||'').trim()||'Rechnung '+(i+1),steps:b.steps,task:b.assignment?.way}))
  const saved=wayTasks.flatMap(q=>wayEntry(q.id).ways.slice(0,2).map((w,i)=>({key:'s:'+q.id+':'+i,title:q.title+', Weg '+(i+1),steps:w.lines,task:q.id})))
   .filter(w=>beamReadable(w.steps))
  return {sheet,saved}
 }
-// Gelöste Wege aus einem Link; andere Einträge zählen hier nicht
+// Die Ausgangsaufgabe aus einem Link als Wege mit je einer Zeile; Textaufgaben haben noch keinen Ausdruck
+function beamTaskWays(q){
+ const task=q.k==='a'?{title:q.t,starts:q.s}:q.k==='b'?shareBankFind(q):q.k==='w'&&wayTask(q.id)
+ if(!task)return []
+ return (task.starts??[task.start]).map(start=>({title:String(task.title||'').trim()||'Aufgabe',steps:[{e:safe(parse(start)),why:'Start'}]}))
+}
+// Gelöste Wege aus einem Link; enthält er keinen, dann die Aufgaben
 function beamLinked(string){
- const ways=shareDecode(string).filter(q=>q.k==='r').map(q=>({title:q.t||'Gelöster Weg',steps:shareBlocksFor(q)[0].steps})).filter(w=>beamReadable(w.steps))
- if(!ways.length)throw Error('In diesem Link steckt kein Rechenweg.')
+ const items=shareDecode(string)
+ let ways=items.filter(q=>q.k==='r').map(q=>({title:String(q.t||'').trim()||'Gelöster Weg',steps:shareBlocksFor(q)[0].steps}))
+ if(!ways.length)ways=items.flatMap(beamTaskWays)
+ ways=ways.filter(w=>beamReadable(w.steps))
+ if(!ways.length)throw Error('Hier ist nichts zum Zeigen. Du brauchst einen Link mit einem Rechenweg oder eine Aufgabe mit Gleichung oder Term.')
  return ways
 }
 // Die Startzeile, wenn alle Wege gleich beginnen, sonst null
@@ -3577,12 +3586,38 @@ function beamWhy(step,i){
  if(step.warning&&!why.includes('nicht'))why+=' (nicht geprüft)'
  return beamText(why.trim())
 }
+// Befehl gesetzt wie im Heft: Summen aufgelöst, Brüche als Brüche, keine Hilfsklammern
+const beamBare=a=>a.t==='group'?beamBare(a.a):a
+function beamTidy(a){
+ if(!a.a||a.t==='n'||a.t==='v')return a
+ const part=x=>beamTidy(a.t==='div'?beamBare(x):x) // unter und über dem Bruchstrich braucht es keine Klammern
+ return a.b?{...a,a:part(a.a),b:part(a.b)}:{...a,a:part(a.a)}
+}
+// Summanden mit Vorzeichen: [[1 oder -1, Term ohne Vorzeichen], …]
+function beamTerms(a,sign){
+ a=beamBare(a)
+ if(a.t==='add'||a.t==='sub')return [...beamTerms(a.a,sign),...beamTerms(a.b,a.t==='sub'?-sign:sign)]
+ if(a.t==='neg')return beamTerms(a.a,-sign)
+ if(a.t==='n'&&a.n<0)return [[-sign,N(-a.n,a.d)]]
+ if(a.t==='mul'||a.t==='div'){
+  const left=beamTerms(a.a,sign)
+  if(left.length===1)return [[left[0][0],{...a,a:left[0][1]}]]
+ }
+ return [[sign,a]]
+}
+function beamCommandHTML({op,a}){
+ if(op==='root')return '√'
+ const sign=x=>'<span>'+x+'</span>',set=x=>mathHTML(beamTidy(x),'',0,false)
+ if(op==='add'||op==='sub')return beamTerms(a,op==='add'?1:-1).map(([s,term])=>sign(s<0?'−':'+')+set(term)).join('')
+ const x=beamBare(a),wrap=['add','sub','neg'].includes(x.t)||x.t==='n'&&x.n<0||op==='div'&&x.t==='mul'
+ return sign(op==='div'?':':'·')+(wrap?sign('(')+set(x)+sign(')'):set(x))
+}
 // Befehl auf beiden Seiten, der von Zeile s zu Zeile t führt
 function beamCommand(s,t){
- try{const c=readCommand9(s,t);return c?commandText9(c):''}catch{return ''}
+ try{const c=readCommand9(s,t);return c?beamCommandHTML(c):''}catch{return ''}
 }
 // Zeile samt Befehl auf beiden Seiten, wie im Heft
-const beamBar=cmd=>cmd?'<span class="bar9" title="Auf beiden Seiten"><b aria-hidden="true">|</b>'+esc(beamText(cmd))+'</span>':''
+const beamBar=cmd=>cmd?'<span class="bar9" title="Auf beiden Seiten"><b aria-hidden="true">|</b>'+cmd+'</span>':''
 const beamRow=(e,cmd='')=>'<div class="row9">'+formula(e,false)+beamBar(cmd)+'</div>'
 const beamLine=(html,key,marked)=>'<button type="button" class="beam-line" data-line="'+key+'" aria-pressed="'+marked+'">'+html+'</button>'
 // Nur die ersten shown Zeilen entstehen überhaupt. from=1: die Startzeile steht gemeinsam oben.
@@ -3623,6 +3658,7 @@ function beamOpen(ids){
  d.onclose=session.end
  d.onkeydown=beamKey
  d.onclick=beamClick
+ d.onscroll=beamMore
  document.body.append(d);d.showModal()
  window.addEventListener('resize',beamResize)
  const sheet=ids?.length?beamSources().sheet:[]
@@ -3636,7 +3672,7 @@ const beamAll=()=>{const {sheet,saved}=beamSources();return [...sheet,...saved,.
 function beamPick(way){
  const first=way.steps[1]?beamCommand(way.steps[0],way.steps[1]):''
  return '<label class="tile beam-pick"><input type="checkbox" value="'+esc(way.key)+'"'+(beam.picked.includes(way.key)?' checked':'')+'><span><b>'+esc(way.title)+'</b>'+formula(way.steps[0].e,false)+
-  '<small>'+(way.steps.length===1?'1 Zeile':way.steps.length+' Zeilen')+(first?', zuerst '+esc(beamText(first)):'')+'</small></span></label>'
+  '<small>'+(way.steps.length===1?'1 Zeile':way.steps.length+' Zeilen')+(first?', zuerst <span class="beam-first">'+first+'</span>':'')+'</small></span></label>'
 }
 function beamChoose(){
  const d=beam.d,{sheet,saved}=beamSources()
@@ -3665,7 +3701,9 @@ function beamChoose(){
    if(beam.picked.length<beamMax)beam.picked.push(way.key);else left++
   }
   beamChoose()
-  beamFind('#beamSaid').textContent=(ways.length===1?'1 Weg':ways.length+' Wege')+' hinzugefügt.'+(left?' Höchstens 4 Wege sind ausgewählt.':'')
+  const on=ways.length-left
+  beamFind('#beamSaid').textContent=(ways.length===1?'1 Weg':ways.length+' Wege')+' hinzugefügt'+
+   (left?(on?', '+on+' davon schon ausgewählt':'')+'. Mehr als 4 gehen nicht: Nimm sonst zuerst einen Haken weg.':' und schon ausgewählt.')
   beamFind('#beamLink').focus()
  }
  d.scrollTop=0
@@ -3677,16 +3715,17 @@ function beamShow(){
  const all=beamAll(),ways=beam.picked.map(k=>all.find(w=>w.key===k)).filter(Boolean)
  if(!ways.length){beamFind('#beamSaid').textContent='Wähle mindestens einen Weg.';return}
  const d=beam.d,start=beamStart(ways)
- Object.assign(beam,{ways,start,from:start?1:0,shown:ways.map(()=>1),marks:ways.map(()=>new Set()),startMarked:false,reasons:true,item:beamItem(ways)})
+ Object.assign(beam,{ways,start,from:start?1:0,shown:ways.map(()=>1),marks:ways.map(()=>new Set()),startMarked:false,reasons:false,item:beamItem(ways)})
  d.className='';d.style.setProperty('--cols',ways.length)
  const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled!==false
- d.innerHTML='<div class="beam-top">'+beamButton('all','Alles zeigen')+beamButton('none','Alles verdecken')+beamButton('why','Begründungen',' aria-pressed="true"')+
+ d.innerHTML='<div class="beam-top">'+beamButton('all','Alles zeigen')+beamButton('none','Alles verdecken')+beamButton('why','Begründungen',' aria-pressed="false"')+
   (beam.item?beamButton('qr','QR-Code'):'')+(canFill?beamButton('full','Vollbild'):'')+beamButton('choose','Auswahl')+beamButton('close','Schließen')+'</div>'+
   '<div class="beam-nav">'+beamButton('back','Zurück')+beamButton('forward','Weiter')+'</div>'+
   '<div class="beam-stage" tabindex="-1">'+(start?'<div class="beam-common">'+beamLine(beamRow(start.e),'start',false)+'</div>':'')+
   '<div class="beam-cols">'+ways.map((w,i)=>'<section class="beam-col" aria-label="'+esc(beamName(i))+'"><input type="text" class="beam-label" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Bezeichnung von Spalte '+(i+1)+'" value="'+esc(beamName(i))+'">'+
-   '<div class="beam-lines"></div>'+beamButton('next','Nächste Zeile',' data-col="'+i+'"')+'</section>').join('')+'</div></div>'+
-  '<p class="beam-said" aria-live="polite"></p>'
+   '<div class="beam-view"><div class="beam-lines"></div>'+beamMoreMarks('')+'</div>'+beamButton('next','Nächste Zeile',' data-col="'+i+'"')+'</section>').join('')+'</div></div>'+
+  beamMoreMarks(' beam-page')+'<p class="beam-said" aria-live="polite"></p>'
+ beamLists().forEach(list=>list.onscroll=beamMore)
  d.querySelectorAll('.beam-label').forEach((field,i)=>{
   field.oninput=()=>{beam.labels[beam.ways[i].key]=field.value;field.parentElement.setAttribute('aria-label',beamName(i))}
   field.onchange=()=>{field.value=beamName(i)}
@@ -3694,6 +3733,21 @@ function beamShow(){
  })
  beamFit()
  beamFind('.beam-stage').focus()
+}
+// Zeigt, dass oberhalb oder unterhalb noch etwas steht
+const beamMoreMarks=more=>['up','down'].map(dir=>'<span class="beam-more'+more+'" data-dir="'+dir+'" aria-hidden="true" hidden>'+(dir==='up'?'▲':'▼')+' mehr</span>').join('')
+function beamMore(){
+ if(!beam?.ways)return
+ const d=beam.d
+ const mark=(box,el,scrolls=true)=>{
+  const up=box.querySelector(':scope>[data-dir=up]'),down=box.querySelector(':scope>[data-dir=down]')
+  up.hidden=!scrolls||el.scrollTop<=2;down.hidden=!scrolls||el.scrollHeight-el.clientHeight-el.scrollTop<=2
+  return up
+ }
+ for(const list of beamLists())mark(list.parentElement,list)
+ // untereinander scrollt der ganze Dialog; die obere Marke sitzt unter Zurück und Weiter
+ const up=mark(d,d,getComputedStyle(d).overflowY!=='hidden')
+ up.style.top=Math.max(0,beamFind('.beam-nav').getBoundingClientRect().bottom)+'px'
 }
 const beamName=i=>beam.labels[beam.ways[i].key]?.trim()||'Weg '+'ABCD'[i]
 function beamPaint(){
@@ -3707,6 +3761,7 @@ function beamPaint(){
   next.textContent=done?'Weg vollständig':'Nächste Zeile';next.setAttribute('aria-disabled',done)
  })
  if(col>=0)(lists[col].querySelector('[data-line="'+line+'"]')??beamFind('.beam-stage')).focus()
+ beamMore()
 }
 // Größte Schrift, bei der alle vollständigen Wege ohne Scrollen passen, mindestens 24 px.
 // Gemessen wird mit allen Zeilen; danach bleiben nur die aufgedeckten im Dokument.
@@ -3738,9 +3793,17 @@ function beamStep(by,columns=beam.ways.map((_,i)=>i)){
   return n!==beam.shown[i]&&(beam.shown[i]=n,true)
  })
  beamPaint()
- if(by>0&&(columns.length===1||!matchMedia('(max-width:699px)').matches))
-  for(const i of changed)[...beamLists()[i].querySelectorAll('.beam-line')].at(-1)?.scrollIntoView({block:'nearest'})
+ if(by>0)beamReveal(changed)
  beamSay(changed)
+}
+// Die neue Zeile ins Bild holen. Untereinander genügt eine, sonst spränge die Seite von Weg zu Weg.
+function beamReveal(columns){
+ const rows=columns.map(i=>[...beamLists()[i].querySelectorAll('.beam-line')].at(-1)).filter(Boolean)
+ const flow=matchMedia('(max-width:699px),(max-height:500px)').matches
+ const top=flow?beamFind('.beam-nav').getBoundingClientRect().bottom:0
+ const seen=row=>{const r=row.getBoundingClientRect();return r.top>=top&&r.bottom<=innerHeight}
+ if(flow&&rows.some(seen))return
+ for(const row of flow?rows.slice(0,1):rows)row.scrollIntoView({block:'nearest'})
 }
 function beamSay(columns){
  beamFind('.beam-said').textContent=columns.map(i=>beamName(i)+': '+beam.shown[i]+' von '+beam.ways[i].steps.length+' Zeilen').join(', ')
@@ -4330,7 +4393,14 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .beam-cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px}
 .beam-col{display:flex;flex-direction:column;gap:4px;min-height:0;min-width:0;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff}
 #beam .beam-label{font-size:clamp(20px,calc(var(--beam)*.7),34px);font-weight:700;text-align:center;padding:4px;min-height:44px;flex:none}
+.beam-view{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .beam-lines{flex:1;min-height:0;overflow:auto}
+.beam-more{position:absolute;left:50%;transform:translateX(-50%);z-index:2;padding:0 14px;border-radius:999px;background:#302b28;color:#fff8ee;font-size:18px;line-height:1.5;white-space:nowrap;pointer-events:none}
+.beam-more[data-dir=up]{top:0}
+.beam-more[data-dir=down]{bottom:0}
+.beam-page{position:fixed}
+.beam-page[data-dir=down]{bottom:calc(6px + env(safe-area-inset-bottom))}
+#beam .beam-line{scroll-margin:32px 0}
 #beam .beam-line{display:block;width:100%;padding:0 4px;border:3px solid transparent;border-radius:10px;background:none;box-shadow:none;color:var(--ink);text-align:left}
 #beam .beam-common .beam-line{padding:0 16px}
 #beam .beam-line :is(.formula,.side){min-height:0;line-height:1.25}
@@ -4339,7 +4409,11 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 #beam .beam-line .row9{gap:2px .5em;font-size:var(--beam)}
 #beam .beam-line .formula{font-size:var(--beam);gap:.15em;flex-wrap:nowrap;pointer-events:none}
 #beam .beam-line :is(.side,.node){flex-wrap:nowrap}
-#beam .bar9{font-size:max(24px,calc(var(--beam)*.8));pointer-events:none}
+#beam .bar9{display:inline-flex;align-items:center;gap:.22em;font-size:max(24px,calc(var(--beam)*.8));pointer-events:none}
+#beam .bar9 b{margin-right:.15em}
+#beam .bar9 .node{flex-wrap:nowrap}
+.beam-first .node{vertical-align:middle}
+.beam-first>*{margin-left:.25em}
 .beam-cmd{padding:0 8px}
 .beam-why{display:block;font-size:max(24px,calc(var(--beam)*.5));line-height:1.2;color:var(--muted);overflow-wrap:anywhere}
 #beam.beam-wrap .beam-line :is(.formula,.side,.node){flex-wrap:wrap;min-width:0;max-width:100%}
@@ -4349,7 +4423,9 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 #beam[open]{display:block;overflow:auto}
 .beam-stage{overflow:visible}
 .beam-cols{grid-template-rows:none}
+.beam-view{flex:none}
 .beam-lines{flex:none;overflow:auto hidden}
+#beam .beam-line{scroll-margin:100px 0 32px}
 .beam-nav{position:sticky;top:0;z-index:1;background:#fffcf8}
 .beam-nav button{flex:1}
 }

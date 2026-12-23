@@ -55,6 +55,8 @@ async function show(browser,size){
  assert.deepEqual(await s.shown(),[0,0],'nur die gemeinsame Startzeile')
  assert.equal(await beam.locator('.beam-common .beam-line').count(),1)
  assert.equal(await beam.locator('.bar9').count(),0,'kein Befehl verrät den nächsten Schritt')
+ // Begründungen sind beim Öffnen ausgeblendet
+ assert.equal(await beam.getByRole('button',{name:'Begründungen'}).getAttribute('aria-pressed'),'false')
  const full=await s.font();assert(full>=24,'Schrift '+full)
  await s.in('Alles zeigen')
  assert.deepEqual(await s.shown(),[7,5]);assert.equal(await s.font(),full,'Schrift bleibt beim Aufdecken gleich')
@@ -81,6 +83,22 @@ async function show(browser,size){
  // Tastaturbedienung eines Knopfs: Leertaste drückt ihn
  await beam.getByRole('button',{name:'Alles verdecken'}).focus();await page.keyboard.press('Space')
  assert.deepEqual(await s.shown(),[0,0,0,0])
+ // nach Klick oder Tippen auf einen Leistenknopf deckt die Leertaste auf
+ for(const name of ['Alles verdecken','Begründungen','Begründungen','Zurück']){
+  await s.in(name);await page.keyboard.press('Space')
+  assert.deepEqual(await s.shown(),[1,1,1,1],name);await page.keyboard.press('ArrowLeft')
+ }
+ // per Tab erreicht, drückt die Leertaste den Knopf
+ await beam.getByRole('button',{name:'Alles verdecken'}).focus();await page.keyboard.press('Tab')
+ await page.keyboard.press('Space')
+ assert.equal(await beam.getByRole('button',{name:'Begründungen'}).getAttribute('aria-pressed'),'true')
+ assert.deepEqual(await s.shown(),[0,0,0,0]);await s.in('Begründungen')
+ // Befehle gesetzt: echte Brüche statt Schrägstrich
+ await s.in('Alles zeigen')
+ const bars=await beam.locator('.bar9').allTextContents()
+ assert(bars.length>5&&!bars.some(x=>x.includes('/')),bars.join(' '))
+ assert(await beam.locator('.bar9 .frac').count()>0)
+ await s.in('Alles verdecken')
  // Tasten im Textfeld bleiben Text
  const label=beam.getByRole('textbox').first()
  await label.fill('Erst');await label.press('Space');await label.pressSequentially('mal');await label.press('ArrowLeft')
@@ -90,6 +108,28 @@ async function show(browser,size){
  const px=await s.font();assert(px>=24,'Schrift '+px)
  console.log(size.width+'x'+size.height+' 4 Wege: '+px+' px')
  await s.fits('4 Wege');await s.shot('vier-wege')
+ await s.in('Begründungen')
+ await s.shot('vier-wege-mit')
+ // verborgener Inhalt wird angezeigt: je Spalte bzw. untereinander für die Seite
+ const marks=()=>page.evaluate(()=>[...document.querySelectorAll('#beam .beam-more')].filter(e=>e.offsetParent||getComputedStyle(e).position==='fixed'&&!e.hidden).map(e=>(e.closest('.beam-col')?[...document.querySelectorAll('#beam .beam-col')].indexOf(e.closest('.beam-col')):'seite')+e.dataset.dir))
+ const scroller=()=>page.evaluate(()=>{const flow=matchMedia('(max-width:699px),(max-height:500px)').matches,l=flow?[document.querySelector('#beam')]:[...document.querySelectorAll('#beam .beam-lines')];return l.map((e,i)=>({name:flow?'seite':i,hidden:e.scrollHeight>e.clientHeight+1}))})
+ const hidden=(await scroller()).filter(x=>x.hidden).map(x=>x.name)
+ assert.deepEqual(await marks(),hidden.map(n=>n+'down'),'Anzeige unten')
+ if(hidden.length){
+  await s.shot('mehr-unten')
+  await page.evaluate(()=>document.querySelectorAll('#beam,#beam .beam-lines').forEach(e=>e.scrollTop=1e5))
+  await page.waitForFunction(()=>![...document.querySelectorAll('#beam .beam-more[data-dir=down]')].some(e=>!e.hidden))
+  assert.deepEqual(await marks(),hidden.map(n=>n+'up'),'Anzeige oben');await s.shot('mehr-oben')
+  await page.evaluate(()=>document.querySelectorAll('#beam,#beam .beam-lines').forEach(e=>e.scrollTop=0))
+ }
+ // Aufdecken holt eine neue Zeile ins Bild, auch untereinander
+ await s.in('Alles verdecken')
+ for(let i=1;i<=7;i++){
+  await page.keyboard.press('ArrowRight')
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#beam .beam-col')].some(c=>{const l=[...c.querySelectorAll('.beam-line')].at(-1);if(!l)return false;const r=l.getBoundingClientRect(),n=document.querySelector('#beam .beam-nav').getBoundingClientRect(),top=matchMedia('(max-width:699px)').matches?n.bottom:0;return r.bottom>top+20&&r.top<innerHeight-20})),'neue Zeile im Bild, Schritt '+i)
+ }
+ await s.in('Alles zeigen')
+ await s.in('Begründungen')
  // am Handy: Zeilen nicht unnötig zerteilen, Weiter und Zurück bleiben erreichbar
  if(!wide){
   assert.equal(px,24,'untereinander nicht größer, wenn schon umgebrochen wird')
@@ -113,9 +153,9 @@ async function show(browser,size){
  await page.keyboard.press('ArrowLeft');assert.equal(await line.getAttribute('aria-pressed'),'true','bleibt beim Aufdecken')
  await tap(line);assert.equal(await line.getAttribute('aria-pressed'),'false')
  // Begründungen
- assert(await beam.locator('.beam-why').count()>0)
- await s.in('Begründungen');assert.equal(await beam.locator('.beam-why').count(),0)
+ assert.equal(await beam.locator('.beam-why').count(),0)
  await s.in('Begründungen');assert(await beam.locator('.beam-why').count()>0)
+ await s.in('Begründungen');assert.equal(await beam.locator('.beam-why').count(),0)
  // QR-Code der gemeinsamen Ausgangsaufgabe; Esc schließt nur ihn
  await s.in('QR-Code')
  await page.locator('#modal[open] .share-code svg').waitFor()
@@ -160,6 +200,7 @@ async function sources(browser,size){
  await field.fill(await page.evaluate(()=>shareLink([{k:'r',l:[['x=1','']]},{k:'r',l:[['2x=8',''],['x=4','Geteilt']]}])))
  await s.in('Hinzufügen')
  assert.equal(await beam.getByRole('checkbox',{checked:true}).count(),2)
+ assert.match(await beam.textContent(),/2 Wege hinzugefügt und schon ausgewählt\./)
  await s.in('Anzeigen')
  // verschiedene Startzeilen: je Spalte, kein QR-Knopf; ein Weg mit nur einer Zeile wird gezeigt
  assert.equal(await beam.locator('.beam-common .beam-line').count(),0)
@@ -185,6 +226,13 @@ async function sources(browser,size){
  await s.in('Alles zeigen');await s.shot('gespeichert')
  await page.keyboard.press('Escape');await page.locator('#beam').waitFor({state:'detached'})
  assert.equal(await page.evaluate(()=>view),'ways');assert(await page.locator('.way-page').isVisible())
+ // ein Link mit Aufgabe: die Ausgangsaufgabe als Weg mit einer Zeile
+ await page.evaluate(()=>beamOpen())
+ await field.fill(await page.evaluate(()=>shareLink([{k:'w',id:'eq-zwei-wege-klammer'}])))
+ await s.in('Hinzufügen')
+ assert.match(await beam.textContent(),/1 Weg hinzugefügt und schon ausgewählt\./)
+ await s.in('Anzeigen');assert.equal(await beam.locator('.beam-common .beam-line').count(),1)
+ await s.in('Schließen')
  // zwei gespeicherte Wege: QR teilt die Rechenwege-Aufgabe
  await page.evaluate(()=>beamOpen())
  await tap(beam.getByRole('checkbox').nth(3));await tap(beam.getByRole('checkbox').nth(4));await s.in('Anzeigen')

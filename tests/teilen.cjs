@@ -57,8 +57,8 @@ assert.deepEqual(wire(call('shareEncode',mixed)),{v:1,i:[{k:'b',l:[[0,marks[0]],
 assert.deepEqual(call('shareDecode',call('shareEncode',mixed)),mixed)
 assert.deepEqual(call('shareDecode',b64({v:1,i:[{k:'b',n:4,f:marks[4]}]})),[{k:'b',n:4,f:marks[4]}])
 assert.equal(call('shareDecode',call('shareEncode',bank(30))).length,30)
-throwsText(()=>call('shareEncode',bank(31)),/1 bis 30/)
-throwsText(()=>call('shareDecode',b64({v:1,i:[{k:'b',l:bank(31).map(q=>[q.n,q.f])}]})),/ungültige/)
+throwsText(()=>call('shareEncode',bank(31)),/höchstens 30/)
+throwsText(()=>call('shareDecode',b64({v:1,i:[{k:'b',l:bank(31).map(q=>[q.n,q.f])}]})),/höchstens 30/)
 for(const q of [{k:'b'},{k:'b',n:-1,f:'abcde'},{k:'b',n:1.5,f:'abcde'},{k:'b',n:'1',f:'abcde'},{k:'b',n:1,f:'ab'},{k:'b',n:1,f:'ABCDE'},{k:'b',l:[]},{k:'b',l:[[1]]},{k:'b',l:'x'},{k:'b',l:[null]}])
  throwsText(()=>call('shareDecode',b64({v:1,i:[q]})),/ungültige/,JSON.stringify(q))
 // Nummer passt nicht mehr: nach dem Prüfwert suchen, sonst unbekannt
@@ -74,6 +74,7 @@ for(const [n,max] of [[6,10],[12,13],[30,20]]){
 for(let i=0;i<t('bankItems.length');i++){const link=t(`shareLink([shareBankItem(bankItems[${i}])])`);assert(link.length<=1800,'Aufgabe '+i);assert(t(`shareQR(shareLink([shareBankItem(bankItems[${i}])])).size`)<=17+4*25,'Aufgabe '+i)}
 
 // Grenzen und kaputte Daten
+const message=fn=>{try{fn()}catch(e){return e.message}assert.fail('keine Meldung')}
 const ok={k:'a',t:'T',p:'P',s:['x=1'],h:'H'}
 const bad=[
  [],Array(31).fill(ok),[null],[5],[{k:'z'}],[{...ok,t:1}],[{...ok,t:'a'.repeat(401)}],[{...ok,p:'a'.repeat(401)}],[{...ok,h:undefined}],
@@ -81,17 +82,50 @@ const bad=[
  [{...ok,g:'x=2'}],[{...ok,g:'x=1'}],[{...ok,s:['x=1','y=1'],g:'x=1'}],[{...ok,o:[]}],[{...ok,o:['add','hack']}],[{...ok,o:'add'}],
  [{k:'w',id:5}],[{k:'w',id:'a'.repeat(81)}],[{k:'x',id:evil}],[{k:'r',l:[]}],[{k:'r',l:Array(41).fill(['x=1',''])}],[{k:'r',l:[['x=1']]}],[{k:'r',l:[[evil,'']]}],[{k:'r',l:[['x=1','a'.repeat(401)]]}],[{k:'r',t:5,l:[['x=1','']]}],
 ]
+// Beim Empfang dieselbe genaue Meldung wie beim Erzeugen, nur die allgemeine heißt anders; nie Inhalt aus dem Link
 for(const list of bad){
- throwsText(()=>call('shareEncode',list),/./,'encode '+JSON.stringify(list).slice(0,80))
- throwsText(()=>call('shareDecode',b64({v:1,i:list})),/ungültige|beschädigt|zu lang/,'decode '+JSON.stringify(list).slice(0,80))
+ const what=JSON.stringify(list).slice(0,80)
+ const sent=message(()=>call('shareEncode',list)),got=message(()=>call('shareDecode',b64({v:1,i:list})))
+ assert.equal(got,sent==='Diese Angaben lassen sich nicht teilen.'?'Der Link enthält ungültige Angaben.':sent,what)
+ assert(!got.includes('alert'),what)
 }
+for(const [q,text] of [[{...ok,t:'a'.repeat(401)},'Ein Text ist länger als 400 Zeichen.'],[{...ok,s:['x'+'+1'.repeat(100)]},'Ein Ausdruck ist länger als 200 Zeichen.'],[{...ok,s:['1/0']},'Ein Ausdruck lässt sich nicht lesen.'],[{k:'r',l:Array(41).fill(['x=1',''])},'In einen Link passen höchstens 40 Zeilen.'],[{...ok,g:'x=1'},'Das Ziel passt nicht zum Startterm.']])
+ assert.equal(message(()=>call('shareDecode',b64({v:1,i:[q]}))),text)
+// Fremde Fehler aus dem Rechenkern kommen nie durch
+t('globalThis.shareKeep=equivalent;equivalent=()=>{throw Error("alert(1) aus dem Kern")}')
+assert.equal(message(()=>call('shareDecode',b64({v:1,i:[{...ok,s:['x+x'],g:'2x'}]}))),'Der Link enthält ungültige Angaben.')
+t('equivalent=shareKeep')
+// Langer Text ohne Link: sofort abgelehnt
+const started=Date.now()
+throwsText(()=>call('shareDecode','x'.repeat(2e5)),/kein Link/)
+assert.deepEqual(call('shareDecode','x'.repeat(2e5)+' '+b64({v:1,i:[ok]})+' '+'y'.repeat(2e5)),[ok])
+assert(Date.now()-started<2000,'zu langsam: '+(Date.now()-started))
+// Mehr als 30: die Meldung nennt die Grenze, auch wenn der Link dabei lang wird
+for(const many of [Array(31).fill({k:'w',id:'a'}),Array(31).fill(ok),Array(31).fill({...ok,h:'h'.repeat(60)})]){
+ assert.equal(message(()=>call('shareEncode',many)),'In einen Link passen höchstens 30 Aufgaben.')
+ assert.equal(message(()=>call('shareDecode',b64({v:1,i:many}))),'In einen Link passen höchstens 30 Aufgaben.')
+}
+// Erzeugen und Empfangen haben dieselbe Grenze: der ganze Link hat höchstens 1800 Zeichen
+const home='https://tjrschmidbauer.github.io/Termwerkstatt/'
+const sized=length=>{for(let base=0;base<400;base++)for(let extra=0;extra<8;extra++){
+ const link=home+b64({v:1,i:[{k:'r',t:'t'.repeat(extra),l:[...Array(4).fill(['x=1','w'.repeat(base)]),['x=1','']]}]})
+ if(link.length===length)return link
+}}
+let edges=0
+for(let length=1790;length<=1806;length++){
+ const link=sized(length);if(!link)continue
+ const items=JSON.parse(Buffer.from(link.split('#t1=')[1],'base64url').toString()).i;edges++
+ if(length<=1800){assert.equal(call('shareLink',items),link);assert.deepEqual(call('shareDecode',link),items);assert.deepEqual(call('shareDecode','Hier: '+link+' Viel Spaß'),items)}
+ else{throwsText(()=>call('shareLink',items),/zu viel/);assert.equal(message(()=>call('shareDecode',link)),'Der Link ist zu lang.',''+length)}
+}
+assert(edges>8)
 assert.equal(call('shareDecode',b64({v:1,i:Array(30).fill({k:'w',id:'a'})})).length,30)
 assert.equal(call('shareDecode',b64({v:1,i:[{k:'r',l:Array(40).fill(['x=1',''])}]}))[0].l.length,40)
 throwsText(()=>call('shareDecode',b64({v:2,i:[ok]})),/neueren Fassung/)
 throwsText(()=>call('shareDecode','#t2=abc'),/neueren Fassung/)
 for(const x of ['','hallo','#t1=','#t1=%%%','#t1=abc',code.slice(0,-7),code.slice(0,30),b64('null'),b64('[1]'),b64('{"v":"1","i":[]}'),b64({v:1,i:'x'}),'#t1='+Buffer.from([0xff,0xfe,0x7b]).toString('base64url')])
  throwsText(()=>call('shareDecode',x),/Link/,x.slice(0,50))
-throwsText(()=>call('shareDecode',b64({v:1,i:[ok]})+'A'.repeat(2000)),/zu lang/)
+throwsText(()=>call('shareDecode',b64({v:1,i:[ok]})+'A'.repeat(20000)),/zu lang/)
 throwsText(()=>call('shareLink',Array(12).fill({...ok,p:'a'.repeat(400)})),/zu viel/)
 assert.equal(t('({}).polluted'),undefined)
 call('shareDecode',b64('{"v":1,"i":[{"k":"w","id":"a","__proto__":{"polluted":1}}]}'))

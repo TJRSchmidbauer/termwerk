@@ -31,4 +31,19 @@ for(const [text,x,want] of [['0,1x≤0,3',3,'erfüllt'],['0,1x≥0,3',3,'erfüll
 for(const text of ['x=1 000','3 4','1 000 000+1','x=2,5 3','x^2 3','2x=1\u00a0000','12 .5'])assert.throws(()=>t(`parse(${JSON.stringify(text)})`),e=>/Leerzeichen/.test(e.message),text)
 for(const [a,b] of [[' x = 3 ','x=3'],['3 x','3·x'],['2 (x+1)','2·(x+1)'],['3 · 4','3*4'],['x^2 + 3','x^2+3'],['2 π r','2·π·r'],['sqrt 4 x','sqrt(4)·x']])assert.equal(t(`JSON.stringify(parse(${JSON.stringify(a)}))`),t(`JSON.stringify(parse(${JSON.stringify(b)}))`),a)
 
+// 4: steile Funktionen bleiben sichtbar (beide Zeichenfunktionen)
+const H=260,canvas={width:400,height:H,getContext:()=>pen}
+// Kurvenzüge: alles zwischen dem letzten beginPath vor dem jeweiligen stroke
+const curve=()=>{const end=calls.map(c=>c[0]).lastIndexOf('stroke'),start=calls.map(c=>c[0]).lastIndexOf('beginPath',end),pts=calls.slice(start+1,end);return pts.slice(1).flatMap((c,i)=>c[0]==='lineTo'?[[pts[i][1],pts[i][2],c[1],c[2]]]:[])}
+const graph=expr=>{calls=[];ctx.canvas=canvas;t(`drawGraph(canvas,{expr:${JSON.stringify(expr)}})`);return curve()}
+const probe=expr=>{calls=[];ctx.canvas=canvas;t(`paintProbe(canvas,parse(${JSON.stringify(expr)}),0)`);const i=calls.findIndex(c=>c[0]==='setLineDash'&&!c[1].length);calls=calls.slice(i);const n=calls.findIndex(c=>c[0]==='stroke');calls=calls.slice(0,n+1);return curve()}
+const through=(lines,x)=>lines.some(([x0,y0,x1,y1])=>x0<=x&&x1>=x&&Math.min(y0,y1)<=H/2&&Math.max(y0,y1)>=H/2)
+for(const expr of ['200x','-200x','5000x','x^9·1000','300(x-0,013)']){const x=expr.startsWith('300')?200.26:200
+ for(const [name,draw] of [['drawGraph',graph],['paintProbe',probe]]){const lines=draw(expr);if(!expr.startsWith('x^9'))assert(through(lines,x),name+' '+expr);assert(lines.some(([,y0,,y1])=>Math.min(y0,y1)<0&&Math.max(y0,y1)>0),name+' '+expr+' verlässt das Fenster')
+  assert(!calls.some(c=>c[0]==='fillText'&&/Kein Graph/.test(c[1])),expr)}}
+graph('x+1000');assert(calls.some(c=>c[0]==='fillText'&&/Kein Graph/.test(c[1])),'wirklich außerhalb')
+// große Sprünge und Polstellen bleiben getrennt: kein Strich über die Stelle hinweg
+const across=(expr,xs)=>{for(const [draw,s] of [[graph,20],[probe,26]]){const lines=draw(expr);for(const x of xs){const px=200+x*s;assert.equal(lines.filter(([x0,,x1])=>x0<px&&x1>px).length,0,expr+' bei x='+x)}}}
+across('1/(x-0,025)',[0.025]);across('8abs(x-0,025)/(x-0,025)',[0.025]);across('tan(x)',[-3*Math.PI/2,-Math.PI/2,Math.PI/2,3*Math.PI/2])
+
 console.log('fix-mathe: ok')

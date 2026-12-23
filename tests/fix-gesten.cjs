@@ -18,4 +18,10 @@ applied('x/(-3)=4','lba','= 4·(-3)')
 applied('x*(-2)=8','lba','= 8/(-2)')
 applied('x+-3=5','lb','= 5 + 3')
 
+// 2: Basis und Hochzahl (auch unter Wurzel, Betrag, Funktion) nicht wie Summand oder Faktor verschieben
+for(const [src,p] of [['2^x+1=9','lab'],['2^x+1=9','laa'],['x^2+3=12','lab'],['x^2+3=12','laa'],['2x^2=18','lbb'],['2x^2=18','lba'],['(x+1)^2=9','lb']])refused(src,p,'Hochzahl')
+refused('sqrt(x)=3','la','Wurzel');refused('abs(x)+1=4','laa','Betrag');refused('sin(x)=1','la','Funktion')
+applied('x^2+3=12','la','- x^2');applied('2x^2=18','la','/2')
+assert(drop('x^2=9','lb').startsWith('') && !drop('x^2=9','lb').startsWith('!'),'Wurzelfälle bleiben')
+
 console.log('fix-gesten: alle Prüfungen bestanden')

@@ -1480,7 +1480,7 @@ across=function(b,path,target){
       drag=null;
       if(!d.started){selection(find(d.id),d.path);if(selected){selected.signed9=d.signed9;if(d.multi10){selected.multi10=d.multi10.slice();highlightGroup10();groupMenu10();return}let strong=$('#pop6 strong');if(strong)strong.textContent=str(part9(d))}return}
       if(chosen9?.op9){attempt(()=>apply9(d,chosen9.op9));return}const hit=chosen9?.t;
-      if(!hit){let yes=false;attempt(()=>yes=blank10(d,ev,board));if(yes)return;if(!d.rel)selection(find(d.id),d.path);msg('Hier ist keine passende Rechenregel verfügbar. Die Ausgangsrechnung bleibt erhalten.');return}
+      if(!hit){let yes=false;attempt(()=>yes=blank10(d,ev,board));if(yes)return;if(!d.rel)selection(find(d.id),d.path);msg(blocked9(d)||'Hier ist keine passende Rechenregel verfügbar. Die Ausgangsrechnung bleibt erhalten.');return}
       const dst={id:hit.closest('.block').dataset.id,path:hit.dataset.path,side:hit.closest('[data-side]')?.dataset.side,rel:hit.hasAttribute('data-rel'),zone10:chosen9.zone10};
       attempt(()=>tryDrop(d,dst))
     };
@@ -1701,8 +1701,20 @@ function preview9(d,op,a=part9(d)){
 function apply9(d,op,a=part9(d)){
  return both(find(d.id),op,grouped9(a),'Beide Seiten '+cmd9(op,a))
 }
+// Warum ein Teilausdruck nicht für sich auf die andere Seite darf (sonst null)
+function blocked9(d){
+ if(d.rel||!d.path||d.multi10?.length>1)return null
+ let e=last(find(d.id)).e
+ if(!e.r)return null
+ const up=[...d.path].slice(1).map((_,i)=>get(e,d.path.slice(0,i+1)).t)
+ if(up.includes('pow'))return 'Basis und Hochzahl gehören zusammen. Ziehe die ganze Potenz oder forme zuerst um.'
+ if(up.includes('sqrt'))return 'Das steht unter der Wurzel. Ziehe die ganze Wurzel oder quadriere zuerst.'
+ if(up.includes('abs'))return 'Das steht im Betrag. Ziehe den ganzen Betrag.'
+ if(up.some(t=>['sin','cos','tan','ln','log'].includes(t)))return 'Das steht in einer Funktion. Ziehe die ganze Funktion.'
+ return null
+}
 function rail9(d){
- if(d.rel||!d.path||!last(find(d.id)).e.r)return
+ if(d.rel||!d.path||!last(find(d.id)).e.r||blocked9(d))return
  const rail=document.createElement('div')
  rail.className='rail9'
  const part=part9(d)
@@ -1739,6 +1751,8 @@ tryDrop=function(d,dst){
     else if(is(part,'n')&&part.n<0){sign*=-1;part=neg(part)}
     return apply9(d,sign<0?'add':'sub',part)
    }
+   const hint=blocked9(d)
+   if(hint)throw Error(hint)
    let inverse=false,prod=false,sg=1
    for(let i=1;i<p.length;i++){
     let node=get(e,p.slice(0,i))

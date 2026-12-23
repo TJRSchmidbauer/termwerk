@@ -20,6 +20,10 @@ async function dragToRel(page,p){
   await load(page,src);await dragToRel(page,p);const got=await line(page);assert(got.includes(want),src+': '+got)
  }
 
+ // 2: Exponent aufs Gleichheitszeichen: keine Umformung, erklärender Hinweis, keine Rechenleiste
+ await load(page,'x^2+3=12');await dragToRel(page,'lab')
+ assert.equal(await page.evaluate(()=>state.blocks[0].steps.length),1);assert.match(await page.evaluate(()=>document.body.innerText),/Hochzahl/)
+
  assert.deepEqual(errors,[])
  await browser.close();console.log('fix-gesten (Browser): alle Prüfungen bestanden')
 })().catch(e=>{console.error(e);process.exit(1)})

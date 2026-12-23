@@ -4606,7 +4606,8 @@ const backupCount=(n,one,many)=>n+' '+(n===1?one:many)
 function backupPristine(){
  const b=state.blocks[0]
  return state.title==='Meine Arbeitsfläche'&&state.blocks.length===1&&b.kind==='math'&&b.steps.length===1&&estr(b.steps[0].e)===estr(parse('2x+1=5'))&&
-  !state.ink.length&&!state.custom?.length&&!state.records?.length
+  !state.ink.length&&!state.custom?.length&&!state.records?.length&&
+  !Object.values(wayLoad().tasks).some(x=>x.solved||x.found||x.ways.length)&&txtTasks.every(q=>txtStatus(q.id)==='offen')
 }
 function backupPreviewShow(){
  const box=$('#backupPreview');if(!box)return
@@ -4726,6 +4727,7 @@ function tabTake(){
  if(!wayObj(base)||!Array.isArray(base.blocks))base={blocks:[],settings:state.settings}
  tabSeen=raw
  if(tabContent(theirs)===tabContent(base))return false
+ const edited=view==='teacher'&&twEdit>=0?JSON.stringify(state.custom?.[twEdit]):null
  const next=tabKeys(base,state,theirs)
  next.blocks=tabBlocks(base.blocks,state.blocks,theirs.blocks)
  next.ink=tabList(base.ink,state.ink,theirs.ink)
@@ -4750,8 +4752,20 @@ function tabTake(){
  groupSelection=groupSelection.filter(id=>find(id))
  if(!find(active))active=state.blocks[0]?.id
  tabRedraw=true
+ if(view==='teacher')tabTeacher(edited) // sofort: die Knöpfe der Liste zählen Positionen in state.custom
+ $('[onclick="backupBack()"]')?.parentElement.remove()
  setTimeout(()=>twMsg(tabNote),0)
  return true
+}
+// Lehrkraftseite: Liste neu, das ausgefüllte Formular bleibt und zielt wieder auf seine Aufgabe.
+// Wurde die anderswo gelöscht oder geändert, speichert es eine neue.
+function tabTeacher(edited){
+ const form=$('#maker');if(!form)return
+ const at=document.activeElement
+ twTeacher(edited===null?-1:(state.custom??[]).findIndex(q=>JSON.stringify(q)===edited))
+ const drawn=$('#maker')
+ form.onsubmit=drawn.onsubmit;drawn.replaceWith(form)
+ if(form.contains(at))at.focus();else document.activeElement?.blur?.()
 }
 const tabPointers=new Set
 for(const [type,on] of [['pointerdown',true],['pointerup',false],['pointercancel',false]])
@@ -4770,7 +4784,8 @@ function tabSync(){
  tabTake()
  if(!tabRedraw)return
  tabRedraw=false
- if(view==='texts')return // die Aufgabe bleibt, wie sie ist; das Blatt wird beim Wechsel gezeichnet
+ // Nur das Blatt wird neu gezeichnet; andere Ansichten behalten Eingaben und zeigen den Stand beim Wechsel
+ if(view!=='board')return
  const vp=$('.viewport'),left=vp?.scrollLeft,top=vp?.scrollTop
  tabRedraw='now' // beim Zeichnen schreibt niemand
  try{render();const now=$('.viewport');if(vp&&now){now.scrollLeft=left;now.scrollTop=top}}finally{tabRedraw=false}

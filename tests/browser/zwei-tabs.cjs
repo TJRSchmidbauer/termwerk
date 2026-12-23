@@ -140,9 +140,52 @@ async function views(browser){
  assert.equal(await one.locator('#beam[open]').count(),1)
  await d.done()
 }
+// Andere Ansichten bleiben, wie sie sind
+async function pages(browser){
+ const d=await device(browser),one=await d.tab(),two=await d.tab(),other=async s=>{await add(two,s);await toast(one).waitFor();await one.evaluate(()=>{$('#toast').hidden=true})}
+ // Arbeitsblatt: es passt weiter zum verteilten QR-Code
+ await one.evaluate(()=>go('sheet'));await one.getByRole('button',{name:'Zusammenstellen'}).click();await one.evaluate(()=>document.activeElement.blur())
+ const sheet=()=>one.locator('#sheet5').innerText(),before=await sheet()
+ await other('1x=1');assert.equal(await sheet(),before,'Arbeitsblatt')
+ // Antwortfeld
+ await one.evaluate(()=>go('tasks'));await one.locator('#bank-answer-0').fill('mein Antworttext');await one.evaluate(()=>document.activeElement.blur())
+ await other('2x=2');assert.equal(await one.locator('#bank-answer-0').inputValue(),'mein Antworttext')
+ await one.evaluate(()=>go('board'));assert.equal(await one.locator('.board .block.math').count(),3,'beim Wechsel ist der neue Stand da')
+ await d.done()
+}
+// Lehrkraftseite: das Formular bleibt, die Knöpfe der Liste treffen nie eine falsche Aufgabe
+async function teacher(browser){
+ const d=await device(browser),one=await d.tab(),two=await d.tab()
+ const task=t=>({title:t,grade:'7',start:'2x+1=5',goal:'x=2',help:'h',allowed:['add','sub','div']})
+ await two.evaluate(x=>{state.custom=x;save()},[task('Eins'),task('Zwei'),task('Drei')]);await one.waitForFunction(()=>state.custom?.length===3)
+ await one.evaluate(()=>go('teacher'));await one.locator('#maker [name="0"]').fill('Meine Stunde');await one.locator('#maker [name="2"]').fill('3x+4=19')
+ await one.locator('#maker input[value="add"]').uncheck();await one.locator('#root h1').click()
+ const form=()=>one.evaluate(()=>[...document.querySelectorAll('#maker input')].map(i=>i.type==='checkbox'?+i.checked:i.value).join(';'))
+ const titles=()=>one.locator('.viewpage article:nth-of-type(2) p b').allTextContents(),typed=await form()
+ await two.evaluate(()=>{state.custom.splice(0,1);save()});await one.waitForFunction(()=>state.custom.length===2)
+ assert.equal(await form(),typed,'getippte Angaben bleiben');assert.deepEqual(await titles(),['7 · Zwei','7 · Drei'])
+ // Auch wenn erst beim Speichern zusammengeführt wird
+ await two.evaluate(()=>{state.custom.splice(0,1);save()});await one.evaluate(()=>save())
+ assert.deepEqual(await titles(),['7 · Drei']);assert.equal(await form(),typed)
+ await one.getByRole('button',{name:'Starten'}).click()
+ assert.equal(await one.evaluate(()=>state.blocks.at(-1).assignment.title),'Drei')
+ // Beim Bearbeiten: verschiebt sich die Liste, wird genau diese Aufgabe gespeichert
+ await two.waitForFunction(()=>state.blocks.length===2)
+ await two.evaluate(x=>{state.custom=x;save()},[task('Eins'),task('Zwei'),task('Drei')]);await one.waitForFunction(()=>state.custom.length===3)
+ const edit=async i=>{await one.evaluate(()=>go('teacher'));await one.getByRole('button',{name:'Bearbeiten'}).nth(i).click()}
+ const submit=()=>one.getByRole('button',{name:'Aufgabe speichern'}).click()
+ await edit(1);await one.locator('#maker [name="0"]').fill('Zwei neu');await one.locator('#root h1').click()
+ await two.evaluate(()=>{state.custom.splice(0,1);save()});await one.waitForFunction(()=>state.custom.length===2)
+ await submit();assert.deepEqual(await titles(),['7 · Zwei neu','7 · Drei'])
+ // Wurde sie anderswo gelöscht, entsteht eine neue; keine andere wird überschrieben
+ await edit(0);await one.locator('#maker [name="0"]').fill('Zwei nochmal');await one.locator('#root h1').click()
+ await two.waitForFunction(()=>state.custom[0].title==='Zwei neu');await two.evaluate(()=>{state.custom.splice(0,1);save()});await one.waitForFunction(()=>state.custom.length===1)
+ await submit();assert.deepEqual(await titles(),['7 · Drei','7 · Zwei nochmal'])
+ await d.done()
+}
 async function main(){
  const browser=await chromium.launch()
- try{for(const step of [scanned,late,busy,broken,views])await step(browser)}
+ try{for(const step of [scanned,late,busy,broken,views,pages,teacher])await step(browser)}
  finally{await browser.close()}
 }
 main().then(()=>console.log('zwei Fenster (Browser): PASS'),e=>{console.error(e);process.exit(1)})

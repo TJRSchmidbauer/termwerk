@@ -102,6 +102,11 @@ async function details(browser){
  const file=await page.evaluate(()=>backupMake().text),primary=()=>page.locator('.backup-preview button.primary').allTextContents()
  await s.menu();assert((await page.locator('.backup-page').textContent()).includes('Wähle beim Umzug „Alles ersetzen“'))
  await s.load(file);assert.deepEqual(await primary(),['Alles ersetzen'])
+ // … aber nicht, wenn schon eine Textaufgabe begonnen oder ein Rechenweg gefunden ist
+ for(const [key,begin] of [['termwerk-text-v1',()=>txtUpdate(txtTasks[0].id,x=>{x.marks=[0]})],['termwerk-rechenwege-v1',()=>wayUpdate('eq-zwei-wege-klammer',x=>{x.solved=true})]]){
+  await page.evaluate(begin);await s.load(file);assert.deepEqual(await primary(),['Fortschritt ergänzen'],key)
+  await page.evaluate(k=>localStorage.removeItem(k),key)
+ }
  await page.evaluate(()=>{both(state.blocks[0],'sub',N(1));go('app')})
  await s.load(file);assert.deepEqual(await primary(),['Fortschritt ergänzen'])
  // Link bei offener App: Fokus auf die Überschrift; Begründungen sind gesetzt

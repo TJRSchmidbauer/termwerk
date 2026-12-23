@@ -49,4 +49,8 @@ shows('<',P('9,0 0,5 9,10'),.55);shows('=',P('0,3 10,3','0,8 10,8'),.55);shows('
 shows('4',P('6,0 0,10 9,10','6,4 6,14'),.75)
 shows('y',P('0,0 0,5 2,7 6,6 8,0','8,0 8,11 6,14 1,13'),.75)
 
+// 4: übliche Schreibvarianten
+const bows=[arc(1,5,4,5,-80,80),arc(9,5,4,5,260,100)],openFour=P('1,0 0,9 9,9','7,0 7,14'),closedFour=P('7,14 7,0 0,10 9,10'),baseOne=P('1,4 5,0 5,14','1,14 9,14'),bentY=P('0,0 0,5 2,7 6,6 8,0','8,0 8,11 6,14 1,13')
+for(const ax of [.6,.75,1,1.3]){shows('x',bows,ax);shows('4',openFour,ax);shows('4',closedFour,ax);shows('1',baseOne,ax);shows('y',bentY,ax)}
+
 console.log('fix-gesten: alle Prüfungen bestanden')

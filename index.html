@@ -5306,6 +5306,65 @@ document.addEventListener('keydown',ev=>{
 {const css=document.createElement('style');css.textContent='.board [data-kb]:focus-visible{outline:2px solid #a65738;outline-offset:2px}';document.head.append(css)}
 const kbRender=render
 render=function(){kbRender();if(view==='board')kbDecorate()}
+// Fokus für Menüs und Befehlsstrich. Er wandert nur mit, wenn zuletzt die Tastatur benutzt wurde.
+let kbUsed=false,kbBack=null
+document.addEventListener('keydown',()=>kbUsed=true,true)
+document.addEventListener('pointerdown',()=>kbUsed=false,true)
+const kbTriggers='header .i6[aria-label="Lernen"],header .i6[aria-label="Datei"],header .i6[aria-label="Werkzeuge"]'
+const kbClosed=()=>{for(const el of document.querySelectorAll('[data-kbpop]')){el.setAttribute('aria-expanded','false');delete el.dataset.kbpop}}
+const kbRemove=remove6
+remove6=function(){kbRemove();kbClosed()}
+function kbReturn(){
+ const back=kbBack;if(!back)return
+ if(back.el?.isConnected&&back.el!==document.body&&!back.el.closest('#pop6'))back.el.focus()
+ if(document.activeElement===document.body&&back.label)document.querySelector('header .i6[aria-label="'+back.label+'"]')?.focus()
+ if(back.id)kbRefocus(back.id,back.path)
+}
+const kbPop=pop6
+pop6=function(html,anchor){
+ const from=document.activeElement,header=anchor?.closest?.('header')
+ if(!from?.closest('#pop6'))kbBack={el:header?anchor:from,label:header?anchor.getAttribute('aria-label'):null}
+ if(!header&&selected)Object.assign(kbBack,{id:selected.id,path:selected.path})
+ kbPop(html,anchor)
+ const el=$('#pop6')
+ el.setAttribute('role','group');el.setAttribute('aria-label',header?anchor.getAttribute('aria-label'):'Aktionen')
+ if(header){anchor.dataset.kbpop='1';anchor.setAttribute('aria-expanded','true')}
+ if(!kbUsed)return
+ if(anchor?.classList.contains('sel')&&selected?.path.length>1)el.insertAdjacentHTML('beforeend',btn('Größere Einheit','selectParent()'))
+ // vor dem Befehl zurück zum Auslöser, damit ein Dialog später dorthin zurückkehrt
+ el.addEventListener('click',ev=>{if(ev.target.closest('button:not([data-tab])'))kbReturn()},true)
+ el.querySelector('button')?.focus()
+}
+function kbCommandClose(){
+ const id=$('#command10panel')?.dataset.block;closeCommand10()
+ document.querySelector('.block[data-id="'+id+'"] .current .command10')?.focus()
+}
+const kbCommand=commandOpen10
+commandOpen10=function(id){
+ kbCommand(id)
+ const panel=$('#command10panel');if(!panel)return
+ panel.dataset.block=id
+ if(!kbUsed)return
+ $('#cmd10close').onclick=kbCommandClose
+ $('#cmd10input').focus()
+}
+window.addEventListener('keydown',ev=>{
+ if($('#modal').open)return
+ const menu=$('#pop6'),inside=menu?.contains(document.activeElement)
+ if(ev.key==='Escape'){
+  if($('#command10panel'))kbCommandClose()
+  else if(inside){remove6();kbReturn()}
+  else return
+  ev.stopPropagation()
+ }else if(ev.key==='Tab'&&inside){
+  const items=[...menu.querySelectorAll('button')].filter(el=>el.offsetParent)
+  if(document.activeElement!==items.at(ev.shiftKey?0:-1))return
+  ev.preventDefault();remove6();kbReturn()
+ }
+},true)
+function kbMenus(){for(const el of document.querySelectorAll(kbTriggers)){el.setAttribute('aria-haspopup','true');el.setAttribute('aria-expanded','false')}}
+const kbMenuRender=render
+render=function(){kbMenuRender();kbMenus()}
 render();save();
 </script><style id="identity11">
 @media screen{

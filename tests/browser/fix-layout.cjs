@@ -81,11 +81,60 @@ checks.tastatur=async browser=>{
  await page.done()
 }
 
+// 4
+checks.menues=async browser=>{
+ const page=await open(browser)
+ const inside=sel=>page.evaluate(sel=>!!document.activeElement.closest(sel),sel)
+ const focused=()=>page.evaluate(()=>document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)
+ for(const name of ['Lernen','Datei','Werkzeuge']){
+  const trigger=page.locator('header .i6[aria-label="'+name+'"]')
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false',name)
+  await trigger.press('Enter')
+  assert.ok(await inside('#pop6'),name+': Fokus im Menü')
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true',name)
+  assert.equal(await page.locator('#pop6').getAttribute('aria-label'),name)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#pop6').count(),0)
+  assert.equal(await focused(),name)
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+ }
+ // Tab am Ende schließt und kehrt zum Auslöser zurück
+ await page.locator('header .i6[aria-label="Datei"]').press('Enter')
+ await page.locator('#pop6 button:visible').last().focus();await page.keyboard.press('Tab')
+ assert.equal(await page.locator('#pop6').count(),0);assert.equal(await focused(),'Datei')
+ // Dialog aus dem Menü: Rückkehr zum Auslöser
+ await page.locator('header .i6[aria-label="Datei"]').press('Enter')
+ await page.locator('#pop6').getByRole('button',{name:'Umbenennen'}).press('Enter')
+ await page.locator('#modal[open]').waitFor();await page.keyboard.press('Escape')
+ assert.equal(await focused(),'Datei')
+ // Befehlsstrich
+ const bar=page.locator('.current .command10')
+ await bar.press('Enter')
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'cmd10input')
+ await page.keyboard.press('Escape')
+ assert.equal(await page.locator('#command10panel').count(),0)
+ assert.ok(await page.evaluate(()=>document.activeElement.matches('.command10')))
+ // auch mit der Maus geöffnet schließt Escape, der Fokus wandert dabei nicht ins Feld
+ await page.evaluate(()=>document.activeElement.blur())
+ await bar.click();assert.notEqual(await page.evaluate(()=>document.activeElement.id),'cmd10input')
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#command10panel').count(),0)
+ // Termmenü: größere Einheit per Tastatur
+ await sheet(page,'x+1=5')
+ await kb(page,'lb').press('Enter')
+ assert.ok(await inside('#pop6'))
+ await page.locator('#pop6').getByRole('button',{name:'Größere Einheit'}).press('Enter')
+ assert.equal(await page.evaluate(()=>selected.path),'l')
+ assert.ok(await inside('#pop6'))
+ await page.keyboard.press('Escape')
+ assert.ok(await page.evaluate(()=>!!document.activeElement.closest('.current')))
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{
   for(const name of process.argv.length>2?process.argv.slice(2):Object.keys(checks)){
-   try{await checks[name](browser)}catch(e){failed.push(name);console.error(name+': '+e.message)}
+   try{await checks[name](browser)}catch(e){failed.push(name);console.error(name+': '+e.message+'\n'+(e.stack.match(/fix-layout\.cjs:\d+/)??''))}
   }
  }finally{await browser.close()}
  if(failed.length){console.error('fix-layout: FAIL '+failed.join(', '));process.exit(1)}

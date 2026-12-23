@@ -201,6 +201,31 @@ checks.ziele=async browser=>{
  }
 }
 
+// 8
+// Felder brauchen eine Beschriftung (placeholder zählt nicht), Symbolknöpfe ein aria-label
+const unnamed=page=>page.evaluate(()=>[...document.querySelectorAll('button,input:not([type=hidden]):not([type=file]),select,textarea,dialog[open]')].filter(e=>e.getClientRects().length&&!e.closest('.keypad')).filter(e=>{
+ const by=(e.getAttribute('aria-labelledby')||'').split(' ').map(id=>document.getElementById(id)?.textContent||'').join('')
+ let name=e.getAttribute('aria-label')||by
+ if(!name&&!e.matches('dialog'))name=[...(e.labels||[])].filter(l=>l.querySelector('input,select,textarea')===e||l.htmlFor===e.id&&e.id).map(l=>l.textContent).join('')
+ if(!name&&e.matches('button'))name=e.textContent
+ if(e.matches('button'))return !/[\p{L}\p{N}]/u.test(name)&&!['+','−','·',':'].includes(name.trim())
+ return !name.trim()
+}).map(e=>e.outerHTML.slice(0,110)))
+checks.namen=async browser=>{
+ const page=await open(browser)
+ const bad={},look=async what=>{const list=await unnamed(page);if(list.length)bad[what]=list}
+ await look('Blatt')
+ for(const view of ['tasks','formulas','settings','teacher','models','training','learn','physics','square','sheet','next','texts','ways','app']){await page.evaluate(v=>go(v),view);await look(view)}
+ await page.evaluate(()=>go('board'))
+ for(const open of ['name6()','newBoard()','sysOpen()','addTerm()','addGraph()','help6()']){await page.evaluate(open);await look(open);assert.ok(await page.locator('#modal').getAttribute('aria-labelledby')||await page.locator('#modal').getAttribute('aria-label'),'Dialogname '+open);await page.evaluate(()=>closeModal())}
+ await page.locator('header .i6[aria-label="Werkzeuge"]').click();await page.locator('#pop6').getByRole('button',{name:'Bedienung'}).count()
+ await page.evaluate(()=>remove6())
+ assert.deepEqual(bad,{})
+ assert.equal(await page.getByRole('button',{name:'Zeilenmenü'}).count(),1)
+ assert.equal(await page.getByRole('button',{name:'Entfernen',exact:true}).count(),1)
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

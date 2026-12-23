@@ -244,6 +244,22 @@ checks.ueberschriften=async browser=>{
  await page.done()
 }
 
+// 10
+const contrast=el=>{
+ const rgb=c=>c.match(/[\d.]+/g).map(Number),lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)
+ let back=el,bg;do{bg=rgb(getComputedStyle(back).backgroundColor);back=back.parentElement}while(back&&bg[3]===0)
+ const [a,b]=[lum(rgb(getComputedStyle(el).color)),lum(bg)].sort((x,y)=>y-x);return (a+.05)/(b+.05)
+}
+checks.kontrast=async browser=>{
+ const page=await open(browser)
+ await page.evaluate(()=>go('ways'));await page.evaluate(()=>wayStart(wayTasks.find(t=>t.format!=='fehlersuche').id))
+ for(const el of await page.locator('.way-box summary').filter({visible:true}).all())assert.ok(await el.evaluate(contrast)>=4.5,'Hilfe '+await el.evaluate(contrast))
+ assert.ok(await page.locator('.way-box summary').count()>0)
+ await page.evaluate(()=>go('models'))
+ for(const el of await page.locator('.ml-faded').all())assert.ok(await el.evaluate(contrast)>=4.5,'Modelle '+await el.evaluate(contrast))
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

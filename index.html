@@ -5883,6 +5883,121 @@ drawGraph=function(c,b){
 .kv-step summary{font-weight:500}
 .kv-note{color:var(--muted);font-size:12px}
 @media print{.kurve:not([open]){display:none}}`;document.head.append(css)}
+// Weitere Umformungen: ausklammern, binomische Formeln rückwärts, kürzen, erweitern, Hauptnenner, Potenz, Wurzel
+const gcd12=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b)[a,b]=[b,a%b];return a}
+// Ein einzelnes Glied als Zahl mal Variablen ('xx' steht für x²), sonst null
+function mono12(a){const p=poly(a),k=p&&Object.keys(p);return k?.length===1?{k:k[0],c:p[k[0]]}:null}
+function mk12(n,d,k){
+ const c=N(Math.abs(n),d),f=[...new Set(k)].map(v=>{const m=[...k].filter(x=>x===v).length;return m===1?V(v):B('pow',V(v),N(m))})
+ const a=fromFactors([...(!one(c)||!f.length?[c]:[]),...f])
+ return {a,sg:n<0?-1:1}
+}
+function signed12(t){return t.sg<0?neg(t.a):t.a}
+function same12(a,b){return peq(poly(a),poly(b))}
+function factorOut12(a){
+ const ts=terms(un(a)),ms=ts.map(t=>{const m=mono12(t.a);return m&&m.c.d===1&&{k:m.k,n:m.c.n*t.sg}})
+ if(ts.length<2||!ms.every(Boolean))return null
+ let g=ms.reduce((x,m)=>gcd12(x,m.n),0),common=ms[0].k
+ for(const m of ms){let rest=m.k;common=[...common].filter(v=>rest.includes(v)&&(rest=rest.replace(v,''),true)).join('')}
+ if(!g||g===1&&!common)return null
+ if(ms.every(m=>m.n<0))g=-g
+ const rest=fromTerms(ms.map(m=>{let k=m.k;for(const v of common)k=k.replace(v,'');return mk12(m.n/g,1,k)}))
+ const out=B('mul',signed12(mk12(g,1,common)),U('group',rest))
+ return same12(a,out)?out:null
+}
+// Wurzel eines Glieds: nur wenn Zahl und alle Hochzahlen aufgehen
+function half12(m){
+ const n=Math.sqrt(m.c.n),d=Math.sqrt(m.c.d),vs=[...new Set(m.k)].map(v=>[v,[...m.k].filter(x=>x===v).length])
+ return m.c.n>0&&Number.isInteger(n)&&Number.isInteger(d)&&vs.every(([,c])=>c%2===0)?{n,d,k:vs.map(([v,c])=>v.repeat(c/2)).join('')}:null
+}
+function binomial12(a){
+ if(!['add','sub'].includes(un(a)?.t))return null
+ const ms=terms(un(a)).map(t=>{const m=mono12(t.a);return m&&{k:m.k,c:t.sg<0?num(neg(m.c)):m.c}})
+ if(ms.length<2||ms.length>3||!ms.every(Boolean))return null
+ const squares=ms.map(half12),root=h=>mk12(h.n,h.d,h.k).a
+ if(ms.length===2){
+  const i=squares.findIndex(Boolean),j=1-i
+  if(i<0||ms[j].c.n>=0)return null
+  const v=half12({k:ms[j].k,c:neg(ms[j].c)})
+  if(!v)return null
+  const out=B('mul',U('group',B('add',root(squares[i]),root(v))),U('group',B('sub',root(squares[i]),root(v))))
+  return same12(a,out)?out:null
+ }
+ for(const [i,j] of [[0,1],[0,2],[1,2]])for(const op of ['add','sub']){
+  if(!squares[i]||!squares[j])continue
+  const out=B('pow',U('group',B(op,root(squares[i]),root(squares[j]))),N(2))
+  if(same12(a,out))return out
+ }
+ return null
+}
+// Zahlenfaktor, der sich aus einem Glied herausziehen lässt
+function content12(a){return factors(a).reduce((c,f)=>is(un(f),'n')&&un(f).d===1?c*Math.abs(un(f).n):c,1)}
+function cancel12(a){
+ if(!is(a,'div'))return null
+ const top=terms(un(a.a)),bottom=terms(un(a.b)),all=[...top,...bottom]
+ const g=all.reduce((x,t)=>gcd12(x,content12(t.a)),0)
+ if(!(g>1))return null
+ const divide=ts=>fromTerms(ts.map(t=>{
+  const fs=factors(t.a),rest=fs.filter(f=>!(is(un(f),'n')&&un(f).d===1))
+  let sg=t.sg;for(const f of fs)if(is(un(f),'n')&&un(f).d===1&&un(f).n<0)sg=-sg
+  const c=content12(t.a)/g
+  return {a:fromFactors([...(c!==1||!rest.length?[N(c)]:[]),...rest]),sg}
+ }))
+ const x=divide(top),y=divide(bottom)
+ return {g,out:one(y)?x:B('div',x,y)}
+}
+const wrap12=a=>['add','sub'].includes(a.t)?U('group',a):a
+function commonDen12(a){
+ if(!['add','sub'].includes(a?.t))return null
+ const ts=terms(a)
+ if(!ts.some(t=>is(un(t.a),'div')))return null
+ const parts=ts.map(t=>{const x=un(t.a);return is(x,'div')?{top:x.a,den:x.b}:{top:t.a,den:N(1)}})
+ if(parts.every(p=>eq(p.den,parts[0].den))){
+  if(one(parts[0].den))return null
+  return {same:true,out:B('div',fromTerms(parts.map((p,i)=>({a:ts[i].sg<0?wrap12(p.top):p.top,sg:ts[i].sg}))),parts[0].den)}
+ }
+ const ms=parts.map(p=>{const m=mono12(p.den);return m&&m.c.d===1&&m.c.n>0&&{k:m.k,n:m.c.n}})
+ if(!ms.every(Boolean))return null
+ const n=ms.reduce((x,m)=>x*m.n/gcd12(x,m.n),1),vs=[...new Set(ms.map(m=>m.k).join(''))].sort()
+ const count=(k,v)=>[...k].filter(x=>x===v).length
+ const k=vs.map(v=>v.repeat(Math.max(...ms.map(m=>count(m.k,v))))).join(''),den=mk12(n,1,k).a
+ const out=fromTerms(parts.map((p,i)=>{
+  let rest=k;for(const v of ms[i].k)rest=rest.replace(v,'')
+  const f=mk12(n/ms[i].n,1,rest).a
+  return {a:one(f)?(is(p.den,'n')&&one(p.den)?B('div',p.top,den):B('div',wrap12(p.top),den)):B('div',B('mul',f,wrap12(p.top)),den),sg:ts[i].sg}
+ }))
+ return {same:false,den,out}
+}
+function powerPower12(a){
+ const x=is(a,'pow')&&un(a.a),m=x&&is(x,'pow')&&num(x.b),n=m&&num(a.b)
+ return n&&m.d===1&&n.d===1&&m.n>0&&n.n>0?B('pow',x.a,N(m.n*n.n)):null
+}
+function partRoot12(a){
+ const n=is(a,'sqrt')&&num(a.a)
+ if(!n||n.d!==1||n.n<4||n.n>1e8)return null
+ for(let k=Math.floor(Math.sqrt(n.n));k>1;k--)if(n.n%(k*k)===0)return n.n===k*k?null:B('mul',N(k),U('sqrt',N(n.n/(k*k))))
+ return null
+}
+const operations12=operations
+operations=function(e,path){
+ const list=operations12(e,path),a=get(e,path),more=[]
+ if(!a)return list
+ const add=(label,desc,x)=>{if(!x||eq(x,a))return;const f=put(e,path,x);if(![...list,...more].some(o=>o.e&&eq(o.e,f)))more.push({label,desc,e:f})}
+ try{
+  add('Größten Faktor ausklammern','Zahlen und Variablen, die in jedem Summanden stecken, vor die Klammer setzen.',factorOut12(a))
+  // Nicht in einer Klammer mit Faktor davor: dort verschwände die Klammer, die gesperrte Aufgaben stehen lassen sollen
+  if(![...path].slice(1).some((_,i)=>get(e,path.slice(0,i+1)).t==='mul'))add('Binomische Formel rückwärts','Die Summe als Quadrat oder als Produkt zweier Klammern schreiben.',binomial12(a))
+  const c=cancel12(a);if(c)add('Mit '+c.g+' kürzen','Zähler und Nenner durch dieselbe Zahl teilen.',c.out)
+  const h=commonDen12(a)
+  if(h)add(h.same?'Gleichnamige Brüche zusammenfassen':'Auf den Hauptnenner '+str(h.den)+' bringen',h.same?'Die Zähler auf einen Bruchstrich schreiben.':'Jeden Bruch so erweitern, dass alle denselben Nenner haben.',h.out)
+  add('Potenz einer Potenz','Die Hochzahlen multiplizieren.',powerPower12(a))
+  add('Teilweise die Wurzel ziehen','Einen Quadratfaktor aus der Wurzel holen.',partRoot12(a))
+  if(is(a,'div')||is(a,'n')&&a.d!==1)for(const k of [3,5])add('Mit '+k+' erweitern','Zähler und Nenner mit '+k+' multiplizieren.',is(a,'n')?B('div',B('mul',N(k),N(a.n)),B('mul',N(k),N(a.d))):B('div',B('mul',N(k),wrap12(a.a)),B('mul',N(k),wrap12(a.b))))
+ }catch{}
+ // Erweitern mit 2 rückt hinter die neuen, meist nützlicheren Schritte
+ const twice=list.filter(o=>o.label==='Bruch erweitern')
+ return [...list.filter(o=>!twice.includes(o)),...more,...twice]
+}
 
 render();save();
 </script><style id="identity11">

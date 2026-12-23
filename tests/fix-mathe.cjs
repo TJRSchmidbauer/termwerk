@@ -46,4 +46,9 @@ graph('x+1000');assert(calls.some(c=>c[0]==='fillText'&&/Kein Graph/.test(c[1]))
 const across=(expr,xs)=>{for(const [draw,s] of [[graph,20],[probe,26]]){const lines=draw(expr);for(const x of xs){const px=200+x*s;assert.equal(lines.filter(([x0,,x1])=>x0<px&&x1>px).length,0,expr+' bei x='+x)}}}
 across('1/(x-0,025)',[0.025]);across('8abs(x-0,025)/(x-0,025)',[0.025]);across('tan(x)',[-3*Math.PI/2,-Math.PI/2,Math.PI/2,3*Math.PI/2])
 
+// 6: auch kleine Polstellen und Sprünge sind keine Striche
+across('0,05/(x-0,025)',[0.025]);across('abs(x-0,025)/(x-0,025)',[0.025])
+// flache und stetige Verläufe bleiben durchgezogen
+for(const expr of ['x','x^2/4','abs(x)','sin(3x)','3x'])for(const [draw,s] of [[graph,20],[probe,26]])assert(draw(expr).some(([x0,,x1])=>x0<200.5&&x1>=200.5||x0<=199.5&&x1>199.5),expr)
+
 console.log('fix-mathe: ok')

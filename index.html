@@ -1088,16 +1088,16 @@ function twStraight(line){
 //tw>
 //<tw
 // Weitere Vorlagen je Zeichen (gleiches Raster wie twPatterns)
-const twMore={'8':['51 31 12 13 34 65 86 87 69 39 17 16 35 64 83 82 71 51'],y:['11 14 25 54 61/61 67 59 29 28','11 45/81 29','11 14 26 46 64 81/81 87 69 39 28'],x:['11 31 42 53 55 57 48 39 19/91 71 62 53 55 57 68 79 99'],'1':['13 51 59/19 99']}
-// Schräge 1 mit Aufstrich und offene 4: vergleichen nur bei gleicher Strichzahl, sonst gleichen sie einem y oder einer 9
-const twByCount={'1':['24 71 39','24 71 39/19 89'],'4':['11 16 96/71 79','31 16 96/81 69']}
+const twMore={'7':['13 11 91 49'],'8':['51 31 12 13 34 65 86 87 69 39 17 16 35 64 83 82 71 51'],x:['11 31 42 53 55 57 48 39 19/91 71 62 53 55 57 68 79 99'],'1':['13 51 59/19 99']}
+// Schräge 1 mit Aufstrich, offene 4 und zweistrichiges y: vergleichen nur bei gleicher Strichzahl, sonst gleichen sie anderen Zeichen
+const twByCount={y:['11 14 25 54 61/61 67 59 29 28','11 45/81 29','11 14 26 46 64 81/81 87 69 39 28'],'1':['24 71 39','24 71 39/19 89'],'4':['11 16 96/71 79','31 16 96/81 69']}
 // Jede Vorlage auch schmaler und breiter; die Abweichung kostet etwas. Flache Zeichen (1, -, Klammern) bleiben, wie sie sind.
 let twModels
 function twTemplates(){
  const out=[]
  for(const k of Object.keys(twPatterns))for(const [list,counted] of [[[twPatterns[k],...(twMore[k]||[])],false],[twByCount[k]||[],true]])for(const v of list){
   const st=v.split('/').map(l=>l.split(' ').map(p=>[+p[0],+p[1]])),xs=st.flat().map(p=>p[0]),ys=st.flat().map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)
-  for(const f of Math.min(w,h)<.45*Math.max(w,h)?[1]:k==='y'?(st.length===1?[.8,1,1.3]:[.6,.8,1,1.3]):[.45,.6,.8,1,1.3])out.push({k,strokes:counted?st.length:0,cost:1+.3*Math.abs(Math.log(f)),cloud:twCloud(st.map(l=>l.map(([x,y])=>[x*f,y])))})
+  for(const f of Math.min(w,h)<.45*Math.max(w,h)?[1]:k==='y'&&st.length===1?[.8,1,1.3]:k==='0'?[.45,.6,.8,1,1.3]:[.6,.8,1,1.3])out.push({k,strokes:counted?st.length:0,cost:1+.6*Math.abs(Math.log(f)),cloud:twCloud(st.map(l=>l.map(([x,y])=>[x*f,y])))})
  }
  return out
 }
@@ -1112,7 +1112,13 @@ function twGuess(lines){
   const max=(best[m.k]??Infinity)/m.cost,d=dist(a,m.cloud,max),v=(d+dist(m.cloud,a,max-d))*m.cost
   if(v<(best[m.k]??Infinity))best[m.k]=v
  }
- return Object.entries(best).sort((x,y)=>x[1]-y[1]).slice(0,4)
+ const res=Object.entries(best).sort((x,y)=>x[1]-y[1]).slice(0,4)
+ // Eine 8 hat in beiden Schleifen Striche links; bleiben diese Stellen leer, ist es eine 3
+ if(res[0][0]==='8'){
+  const xs=a.map(p=>p[0]),ys=a.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+  if(!a.some(([u,v])=>{const q=(v-y)/h;return (u-x)/w<.3&&(q>.2&&q<.34||q>.66&&q<.8)}))return [['3',res[0][1]],...res.filter(r=>r[0]!=='3')].slice(0,4)
+ }
+ return res
 }
 const twShapes=twGuess
 twGuess=function(lines){const res=twShapes(lines),k=lines.length===1&&res.length?twStraight(lines[0]):null;return k?[[k,0],...res.filter(r=>r[0]!==k)].slice(0,4):res}

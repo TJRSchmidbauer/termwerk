@@ -68,4 +68,12 @@ for(const h of [21,36,50])assert(!row(...power(h,-h*.6)).includes('^'),'kein Hoc
 // eine hohe Klammer macht das folgende Zeichen nicht zur Hochzahl
 assert(!row(...box([arc(10,7,6,8,120,240)],10,20,30,34),...box(ex,32,22,18,18)).includes('^'),'(x')
 
+// Kleine, zittrige Schrift (30 px, fester Zufall): schmale Vorlagen dürfen nicht alles an sich ziehen
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
+const shaky=(want,t,min)=>{let ok=0;for(let i=0;i<40;i++){const s=t.map(l=>stroke(...l.map(([x,y])=>[40+x*30/14,20+y*30/14])).map(([x,y])=>[x+(rnd()-.5)*3,y+(rnd()-.5)*3]));if(row(...s)===want)ok++}assert(ok>=min,'zittrig '+want+': '+ok+'/40')}
+shaky('1',P('1,4 5,0 5,14'),37)
+shaky('-',P('0,5 10,5'),37)
+shaky('3',[[...arc(4,3.5,4,3.5,200,450),...arc(4,10.5,4.5,3.5,270,520)]],30)
+shaky('7',P('0,2 0,0 9,0 4,14'),37)
+
 console.log('fix-gesten: alle Prüfungen bestanden')

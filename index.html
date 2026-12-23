@@ -5365,6 +5365,18 @@ window.addEventListener('keydown',ev=>{
 function kbMenus(){for(const el of document.querySelectorAll(kbTriggers)){el.setAttribute('aria-haspopup','true');el.setAttribute('aria-expanded','false')}}
 const kbMenuRender=render
 render=function(){kbMenuRender();kbMenus()}
+// Nach einem Seitenwechsel steht der Fokus auf der Überschrift, damit er nicht verloren geht und die Seite angesagt wird.
+let kbPage=null
+function kbArrive(had){
+ if(view==='board'){const main=$('.board6 .main');if(main&&!main.querySelector('h1'))main.insertAdjacentHTML('afterbegin','<h1 class="sronly">Arbeitsfläche</h1>')}
+ const h=$('#root h1'),page=view+'|'+(h?.textContent??''),from=kbPage;kbPage=page
+ if(from===null||from===page&&!had||!h?.focus||$('#modal').open||$('#beam')?.open)return
+ if(document.activeElement&&document.activeElement!==document.body)return
+ h.tabIndex=-1;h.focus({preventScroll:true})
+}
+{const css=document.createElement('style');css.textContent='.sronly{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}';document.head.append(css)}
+const kbPageRender=render
+render=function(){const had=document.activeElement?.matches?.('#root h1');kbPageRender();kbArrive(had)}
 render();save();
 </script><style id="identity11">
 @media screen{

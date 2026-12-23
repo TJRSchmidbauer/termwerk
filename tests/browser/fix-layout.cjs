@@ -130,6 +130,30 @@ checks.menues=async browser=>{
  await page.done()
 }
 
+// 5
+checks.ansicht=async browser=>{
+ const page=await open(browser)
+ const on=()=>page.evaluate(()=>[document.activeElement.tagName,document.activeElement.textContent.slice(0,40)])
+ const menu=async(name,entry)=>{await page.locator('header .i6[aria-label="'+name+'"]').press('Enter');await page.locator('#pop6').getByRole('button',{name:entry,exact:true}).press('Enter')}
+ await menu('Lernen','Aufgaben')
+ assert.deepEqual(await on(),['H1','Aufgabensammlung'])
+ await page.locator('header .i6[aria-label="Zum Blatt"]').press('Enter')
+ assert.equal((await on())[0],'H1')
+ await page.evaluate(()=>go('texts'));assert.deepEqual(await on(),['H1','Textaufgaben'])
+ await page.locator('.txt-card button').first().press('Enter')
+ const title=await page.locator('#root h1').textContent()
+ assert.deepEqual(await on(),['H1',title.slice(0,40)])
+ await page.evaluate(()=>go('app'));assert.deepEqual(await on(),['H1','App und Sicherung'])
+ await page.evaluate(()=>go('ways'))
+ await page.locator('.way-card button').first().press('Enter')
+ assert.notEqual((await on())[0],'BODY','Rechenweg-Aufgabe')
+ // Neuzeichnen derselben Seite verschiebt den Fokus nicht
+ await page.evaluate(()=>{closeModal();go('settings')})
+ const box=page.locator('.settingsrow input[type=checkbox]').first();await box.focus();await page.evaluate(()=>render())
+ assert.notEqual((await on())[0],'H1')
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

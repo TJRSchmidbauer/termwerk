@@ -4869,6 +4869,67 @@ if(pwaWeb){
  }
 }
 
+// Lehrplanfilter: Lernen → Unterricht → Lehrplan. Alle Inhalte nach Jahrgang und Lernbereich (Codes wie in bankTopics).
+// Aufgabensammlung, Rechenwege und Textaufgaben tragen ihren Lernbereich über den Themenschlüssel selbst.
+// Die Lernkarten haben keinen solchen Schlüssel, deshalb steht ihre Zuordnung hier (Reihenfolge wie lessons).
+// '' = Jahrgang 5–6, also kein Lernbereich der Jahrgänge 7–9.
+const planCards=[
+ '',       // Rechenreihenfolge
+ 'M7 1',   // Gleichartige Terme
+ 'M7 1',   // Summanden vertauschen
+ 'M7 3',   // Gleichung lösen
+ 'M7 3',   // Faktor teilen
+ 'M7 3',   // Nenner beseitigen
+ 'M8 4',   // Bruch kürzen
+ 'M8 4',   // Nicht aus Summen kürzen
+ 'M7 1',   // Ausmultiplizieren
+ 'M7 1',   // Ausklammern
+ 'M8 2',   // Ungleichung
+ 'M9 2.1', // Quadratische Gleichung (Karte nennt nur „M9 2“)
+ 'M8 4',   // Division durch Variable
+ 'M8 6',   // Einsetzen
+ 'M8 6'    // Additionsverfahren
+]
+const planFilter={grade:'',area:''}
+const planAreas=()=>[...new Set(Object.values(bankTopics).map(t=>t[1]))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))
+const planKeys=code=>Object.keys(bankTopics).filter(k=>bankTopics[k][1]===code)
+const planGrade=code=>String(bankTopics[planKeys(code)[0]][0])
+const planName=code=>code+' · '+planKeys(code).map(k=>bankTopics[k][2]).join(', ')
+const planRow=(title,meta,label,call)=>'<li><span class="plan-title">'+esc(title)+(meta?' <small>'+meta+'</small>':'')+'</span><button type="button" aria-label="'+esc(title+': '+label)+'" onclick="'+call+'">'+label+'</button></li>'
+const planSection=(name,rows,count=rows.length)=>'<h3>'+name+' <span class="pill">'+count+'</span></h3>'+(rows.length?'<ul class="plan-list">'+rows.join('')+'</ul>':'<p class="plan-none">'+name+': hier noch nichts.</p>')
+const planCardRow=i=>planRow(lessons[i][0],'','Ausprobieren','loadLesson('+i+')')
+function planGroup(code){
+ const keys=planKeys(code),mine=list=>list.filter(q=>keys.includes(q.topic))
+ const counts=keys.map(k=>[k,bankItems.filter(q=>q.topic===k).length]).filter(([,n])=>n)
+ const ways=mine(wayTasks),texts=mine(txtTasks),cards=lessons.map((l,i)=>i).filter(i=>planCards[i]===code)
+ const total=counts.reduce((sum,[,n])=>sum+n,0)
+ return '<article class="tile plan-group" data-code="'+code+'"><h2>'+esc(planName(code))+'</h2>'+(total||ways.length||texts.length||cards.length?
+  planSection('Aufgabensammlung',counts.map(([k,n])=>planRow(bankTopics[k][2],n===1?'1 Aufgabe':n+' Aufgaben','In der Sammlung zeigen','planBank(\''+k+'\')')),total)+
+  planSection('Rechenwege',ways.map(q=>planRow(q.title,wayFormatName[q.format]+' · <span id="way-state-'+esc(q.id)+'">'+esc(wayStatus(q))+'</span>',
+   q.format==='fehlersuche'?'Rechnung prüfen':'Auf dem Blatt rechnen',(q.format==='fehlersuche'?'wayOpen':'wayStart')+'(\''+esc(q.id)+'\')')))+
+  planSection('Textaufgaben',texts.map(q=>planRow(q.title,txtStatus(q.id),'Aufgabe öffnen','txtOpen(\''+q.id+'\')')))+
+  planSection('Lernkarten',cards.map(planCardRow)):
+  '<p class="plan-none">Zu diesem Lernbereich gibt es noch nichts.</p>')+'</article>'
+}
+function planPage(){
+ const areas=planAreas().filter(code=>!planFilter.grade||planGrade(code)===planFilter.grade)
+ if(!areas.includes(planFilter.area))planFilter.area=''
+ const select=(key,label,all,options)=>'<label for="plan-'+key+'">'+label+'<select id="plan-'+key+'" onchange="planShow(\''+key+'\',this.value)"><option value="">'+all+'</option>'+
+  options.map(([v,text])=>'<option value="'+v+'"'+(planFilter[key]===v?' selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>'
+ const basics=planFilter.grade||planFilter.area?[]:lessons.map((l,i)=>i).filter(i=>!planCards[i])
+ $('#root').innerHTML='<section class="viewpage plan-page"><h1>Lehrplan</h1><p>Alles zu einem Lernbereich auf einen Blick · Mathematik, Gymnasium Bayern</p><div class="plan-filter">'+
+  select('grade','Jahrgang','Alle Jahrgänge',['7','8','9'].map(g=>[g,g+'. Klasse']))+select('area','Lernbereich','Alle Lernbereiche',areas.map(code=>[code,planName(code)]))+'</div>'+
+  (planFilter.area?[planFilter.area]:areas).map(planGroup).join('')+
+  (basics.length?'<article class="tile plan-group" data-code=""><h2>Grundlagen aus Jahrgang 5–6</h2>'+planSection('Lernkarten',basics.map(planCardRow))+'</article>':'')+'</section>'
+}
+function planShow(key,value){planFilter[key]=value;planPage();$('#plan-'+key)?.focus?.()}
+function planBank(topic){
+ Object.assign(bankState,{query:'',grade:String(bankTopics[topic][0]),topic,afb:'',page:0})
+ go('tasks');window.scrollTo?.(0,0)
+}
+routes5.plan=planPage
+menus9.nav.Unterricht.push(['Lehrplan','plan'])
+
 render();save();
 </script><style id="identity11">
 @media screen{
@@ -5109,4 +5170,16 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .txt-actions{margin:8px 0}
 @media screen and (max-width:540px){.viewpage .txt-text p{font-size:16px}}
 @media print{.txt-box .way-actions,.txt-page button:not(.txt-mark),.txt-page form{display:none!important}}
+.plan-filter{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 16px}
+.plan-filter label{display:grid;gap:4px;font-weight:650;flex:1 1 220px;min-width:0}
+.plan-filter select{width:100%;min-width:0;min-height:44px}
+.plan-group{margin:0 0 16px}
+.plan-group h2{margin:0;font-size:1.2rem}
+.plan-group h3{margin:14px 0 4px;font-size:1rem}
+.plan-list{list-style:none;margin:0;padding:0}
+.plan-list li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.plan-title{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.plan-title small,.plan-none{color:var(--muted)}
+.plan-list button{min-height:44px}
+.plan-none{margin:4px 0}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

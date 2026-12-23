@@ -1433,6 +1433,7 @@ across=function(b,path,target){
 
 ;
 /* Direct manipulation on the current line. */
+var retarget12;
 (() => {
   const priorDrop=tryDrop, priorWire=wire, priorSnap=snap;
   function collectProducts(x,p){return is(x,'mul')?[...collectProducts(x.a,p+'a'),...collectProducts(x.b,p+'b')]:[{a:x,p}]}
@@ -1479,11 +1480,15 @@ across=function(b,path,target){
   function text(d){if(!d.rel)return str(part9(d)).replaceAll("-","−");const e=last(find(d.id)).e;if(d.rel)return estr(e);const term=wholeTermsWithPaths(e[d.path[0]],d.path[0]).find(t=>t.p===d.path);return (term?.sg<0?'− ':'')+str(get(e,d.path))}
   function floating(d,x,y,content,ok=false){
     if(!d.ghost){d.ghost=document.createElement('div');d.ghost.className='g-floating';document.body.append(d.ghost)}
-    const g=d.ghost;g.textContent=content;g.dataset.ok=ok?'1':'0';g.classList.toggle('lens10',dragLens10(d));
+    const g=d.ghost;label12(g,d,content,ok);g.dataset.ok=ok?'1':'0';g.classList.toggle('lens10',dragLens10(d));
     g.style.left=Math.max(6,Math.min(innerWidth-g.offsetWidth-6,x-g.offsetWidth/2))+'px';
-    g.style.top=(y-g.offsetHeight-44<6?y+42:y-g.offsetHeight-44)+'px';
+    let top=y-g.offsetHeight-44<6?y+42:y-g.offsetHeight-44
+    // Das Schildchen darf die Rechenleiste nicht verdecken
+    const bar=d.rail9?.getBoundingClientRect()
+    if(bar&&top<bar.bottom+4&&top+g.offsetHeight>bar.top-4)top=bar.top-g.offsetHeight-8>=6?bar.top-g.offsetHeight-8:Math.max(y+42,bar.bottom+8)
+    g.style.top=top+'px';
   }
-  function clear(d){d?.rail9?.remove();clearTimeout(d?.hold);d?.ghost?.remove();document.querySelectorAll('.g-target,.g-hold,.dragorigin,.drop').forEach(el=>el.classList.remove('g-target','g-hold','dragorigin','drop'))}
+  function clear(d){d?.rail9?.remove();clearTimeout(d?.hold);d?.ghost?.remove();document.querySelectorAll('.g-target,.g-hold,.g-grab,.g-sign,.dragorigin,.drop').forEach(el=>el.classList.remove('g-target','g-hold','g-grab','g-sign','dragorigin','drop'))}
   function preview(d,t,zone10){
     const data={...d,zone10,ghost:{textContent:''}};
     const oldPreview=window.twPreview;try{window.twPreview=true;priorSnap(data,t);return data.ghost.textContent.startsWith('→ ')?data.ghost.textContent.replace(/^→ \|/,'|'):''}catch{return ''}finally{window.twPreview=oldPreview;t.classList.remove('drop')}
@@ -1520,7 +1525,7 @@ across=function(b,path,target){
     board.addEventListener('pointerdown',ev=>{if(drag?.type==='math'&&drag.pid!==undefined&&drag.pid!==ev.pointerId){ev.stopImmediatePropagation();ev.preventDefault();if(addFinger10(drag,ev)){if(drag.started){drag.rail9?.remove();drag.rail9=null;board.querySelectorAll('.drop,.g-target').forEach(t=>t.classList.remove('drop','g-target'));drag.targets=targets(drag,board);rail9(drag)}floating(drag,drag.x,drag.y,text(drag))}}},true);
     board.addEventListener('pointerdown',ev=>{
       const d=drag;if(d?.type!=='math'||d.pid!==undefined)return;
-      d.pid=ev.pointerId;d.pointer=ev.pointerType;d.origin=d.el;
+      d.pid=ev.pointerId;d.pointer=ev.pointerType;d.origin=d.el;d.path0=d.path;
       if(selected?.id===d.id&&selected.multi10?.length&&selected.multi10.some(p=>d.path?.startsWith(p))){
        d.multi10=selected.multi10.slice();d.path=selected.multi10[0];d.el=d.origin.closest('.current').querySelector('[data-path="'+d.path+'"]')||d.el;d.gripReady10=true;d.op=false;d.held=true
       }
@@ -1534,9 +1539,11 @@ across=function(b,path,target){
       }
       d.hold=setTimeout(grow,490)
     });
+    retarget12=d=>{d.targets=targets(d,board);rail9(d)}
     window.onpointermove=ev=>{
       const d=drag;if(d?.type!=='math')return move(ev);
       if(ev.pointerId!==d.pid)return;
+      d.cx=ev.clientX;d.cy=ev.clientY;
       if(!d.started&&Math.hypot(ev.clientX-d.x,ev.clientY-d.y)<(d.pointer==='mouse'?6:11))return;
       if(!d.started){clearTimeout(d.hold);d.started=true;prepare9(d);d.el.classList.remove('g-hold');d.el.classList.add('dragorigin');d.targets=targets(d,board);rail9(d)}
       const x=ev.clientX,y=ev.clientY,vp=board.parentElement,r=vp.getBoundingClientRect();
@@ -1558,7 +1565,7 @@ across=function(b,path,target){
       const chosen9=d.started&&nearest(d,ev.clientX,ev.clientY);markDrop10(d.hit,false);clear(d);
       if(!d.started&&!d.held){if(d.rel&&!tapSource){drag=null;let b=find(d.id),e=last(b).e;attempt(()=>change(b,{r:flip(e.r),l:e.h,h:e.l},'Gleichungsseiten vertauscht'));return}return up(ev);}
       drag=null;
-      if(!d.started){selection(find(d.id),d.path);if(selected){selected.signed9=d.signed9;if(d.multi10){selected.multi10=d.multi10.slice();highlightGroup10();groupMenu10();return}let strong=$('#pop6 strong');if(strong)strong.textContent=str(part9(d))}return}
+      if(!d.started){selection(find(d.id),d.path);if(selected){selected.signed9=d.signed9;if(!d.multi10){selected.unit12=true;selected.leaf12=d.leaf12||d.path0}if(d.multi10){selected.multi10=d.multi10.slice();highlightGroup10();groupMenu10();return}let strong=$('#pop6 strong');if(strong)strong.textContent=str(part9(d))}return}
       if(chosen9?.op9){attempt(()=>apply9(d,chosen9.op9));return}const hit=chosen9?.t;
       if(!hit){let yes=false;attempt(()=>yes=blank10(d,ev,board));if(yes)return;if(!d.rel)selection(find(d.id),d.path);msg(blocked9(d)||'Hier ist keine passende Rechenregel verfügbar. Die Ausgangsrechnung bleibt erhalten.');return}
       const dst={id:hit.closest('.block').dataset.id,path:hit.dataset.path,side:hit.closest('[data-side]')?.dataset.side,rel:hit.hasAttribute('data-rel'),zone10:chosen9.zone10};
@@ -5401,7 +5408,7 @@ document.addEventListener('keydown',ev=>{
   else if(ev.key==='ArrowUp'){
    ev.preventDefault()
    const id=el.closest('.block').dataset.id,from=selected?.id===id&&el.classList.contains('kbfrom')?selected.path:el.dataset.op??el.dataset.path
-   if(from?.length>1){selection(find(id),from.slice(0,-1));el.classList.add('kbfrom');el.focus();msg('Gewählt: '+kbName(str(get(last(find(id)).e,selected.path))))}
+   if(from?.length>1){if(!(selected?.id===id&&selected.path===from))selected={id,path:from};resizeSelected12(1);el.classList.add('kbfrom');el.focus();msg('Gewählt: '+kbName(str(get(last(find(id)).e,selected.path))))}
   }
   return
  }
@@ -5999,6 +6006,154 @@ operations=function(e,path){
  return [...list.filter(o=>!twice.includes(o)),...more,...twice]
 }
 
+// Greifen: zeigen, was gefasst ist, und zur größeren oder kleineren Einheit wechseln
+function sideTerm12(e,p){const ts=wholeTermsWithPaths(e[p[0]],p[0]);return ts.length>1?ts.find(t=>t.p===p):null}
+function unitName12(e,p){
+ const a=get(e,p),up=p.length>1?get(e,p.slice(0,-1)):null,k=p.at(-1)
+ if(!up)return e.r?'Ganze '+(p==='l'?'linke':'rechte')+' Seite':'Ganzer Term'
+ if(up.t==='div')return k==='a'?'Zähler':'Nenner'
+ if(up.t==='pow')return k==='a'?'Basis':'Hochzahl'
+ if(sideTerm12(e,p))return 'Summand'
+ if(up.t==='mul')return 'Faktor'
+ if(['add','sub'].includes(up.t))return 'Summand'
+ return {add:'Summe',sub:'Summe',mul:'Produkt',div:'Bruch',pow:'Potenz',group:'Klammer',sqrt:'Wurzel',n:'Zahl',v:'Variable'}[a.t]||'Ausdruck'
+}
+// Das Vorzeichen eines Summanden steht vorn, ohne zusätzliche Klammer
+function unitText12(e,p,part){part=un(part);const s=is(part,'neg')&&!['add','sub'].includes(part.a.t)?'-'+str(part.a):str(part);return unitName12(e,p)+': '+s.replaceAll('*','·').replaceAll('-','−')}
+// Sinnvolle Einheiten auf dem Weg von der ganzen Seite bis p: Klammerinhalt und Zwischensummen zählen nicht eigens
+function units12(e,p){
+ const out=[],same=(a,b)=>['add','sub'].includes(a)&&['add','sub'].includes(b)||a==='mul'&&b==='mul'
+ for(let n=1;n<=p.length;n++){
+  const q=p.slice(0,n),up=n>1&&get(e,q.slice(0,-1)),a=get(e,q)
+  if(up&&(up.t==='group'||up.t==='neg'||same(up.t,a.t)&&q.at(-1)==='a'))continue
+  out.push(q)
+ }
+ return out
+}
+function step12(e,path,leaf,dir){
+ const chain=units12(e,leaf.startsWith(path)?leaf:path)
+ let i=chain.indexOf(path);if(i<0){i=chain.filter(q=>path.startsWith(q)).length-1;if(dir>0)return chain[i]??null}
+ const next=chain[i+(dir>0?-1:1)]
+ if(next)return next
+ if(dir<0){const a=get(e,path);if(a?.a)return units12(e,path+'a')[chain.length]||null}
+ return null
+}
+function sign12(e,p){const t=sideTerm12(e,p);return t?t.sg:1}
+function grabbed12(d){
+ if(d.gripReady10||d.multi10?.length)return d
+ if(d.unit12)return {...d,path:d.unit12,held:true,signed9:sign12(last(find(d.id)).e,d.unit12),op:false,gripReady10:true}
+ const c={...d};pickGrip10(c);return c
+}
+function unmark12(){document.querySelectorAll('.g-grab,.g-sign').forEach(n=>n.classList.remove('g-grab','g-sign'))}
+function mark12(d){
+ unmark12()
+ if(d.rel||!d.path)return
+ const line=(d.origin||d.el).closest('.current');if(!line)return
+ const e=last(find(d.id)).e
+ for(const p of d.multi10||[grabbed12(d).path]){
+  line.querySelector('.node[data-path="'+p+'"]')?.classList.add('g-grab')
+  // Das Plus oder Minus vor einem Summanden gehört zum Griff
+  if(!sideTerm12(e,p))continue
+  let q=p;while(q.length>1&&q.at(-1)==='a'&&['add','sub'].includes(get(e,q.slice(0,-1)).t))q=q.slice(0,-1)
+  if(q.length>1&&['add','sub'].includes(get(e,q.slice(0,-1)).t))line.querySelector('.op[data-op="'+q.slice(0,-1)+'"]')?.classList.add('g-sign')
+ }
+}
+// Zwei Zeilen im Schildchen: was gefasst ist, und was beim Loslassen passiert
+function label12(g,d,content,ok){
+ const b=find(d.id)
+ if(!b||!d.path&&!d.rel){g.textContent=content;return}
+ mark12(d)
+ const e=last(b).e,c=d.rel?d:grabbed12(d)
+ const unit=d.rel?'Gleichung':d.multi10?.length>1?'Auswahl: '+str(part9(d)).replaceAll('*','·').replaceAll('-','−'):unitText12(e,c.path,part9(c))
+ let then=d.started?(ok?'Loslassen: '+content:blocked9(c)||'Loslassen hier: es ändert sich nichts'):d.path.length>1?'Weiter halten: größere Einheit':''
+ const head=document.createElement('small'),body=document.createElement('span')
+ head.textContent=unit;body.textContent=then
+ g.textContent='';g.append(head,body)
+}
+// Während des Ziehens mit Pfeil hoch/runter oder Mausrad die Einheit wechseln
+function resize12(dir){
+ const d=drag,e=last(find(d.id)).e
+ d.leaf12??=d.path
+ const p=step12(e,d.path,d.leaf12,dir)
+ if(!p)return
+ d.path=p;d.signed9=sign12(e,p);d.held=true;d.op=false;d.gripReady10=true;delete d.multi10
+ d.el=d.origin.closest('.current').querySelector('.node[data-path="'+p+'"]')||d.el
+ document.querySelectorAll('.g-target,.drop').forEach(n=>n.classList.remove('g-target','drop'))
+ d.origin.closest('.current').querySelectorAll('.dragorigin').forEach(n=>n.classList.remove('dragorigin'))
+ d.el.classList.add('dragorigin');d.rail9?.remove();d.rail9=null;d.hit=null
+ retarget12(d);mark12(d)
+ window.onpointermove({pointerId:d.pid,clientX:d.cx??d.x,clientY:d.cy??d.y})
+}
+window.addEventListener('keydown',ev=>{
+ if(drag?.type!=='math'||!drag.started||drag.rel||!['ArrowUp','ArrowDown'].includes(ev.key))return
+ ev.preventDefault();ev.stopPropagation();resize12(ev.key==='ArrowUp'?1:-1)
+},true)
+window.addEventListener('wheel',ev=>{
+ if(drag?.type!=='math'||!drag.started||drag.rel||!ev.deltaY)return
+ ev.preventDefault();resize12(ev.deltaY<0?1:-1)
+},{capture:true,passive:false})
+const prepare12=prepare9
+prepare9=function(d){
+ if(!d.unit12)return prepare12(d)
+ Object.assign(d,grabbed12(d))
+ d.el=d.origin.closest('.current')?.querySelector('.node[data-path="'+d.path+'"]')||d.el
+}
+const wire12=wire
+wire=function(){
+ wire12();const board=$('.board');if(!board)return
+ board.addEventListener('pointerdown',ev=>{
+  const d=drag;if(d?.type!=='math'||d.pid!==ev.pointerId||d.rel)return
+  d.origin??=d.el
+  // Eine mit den Knöpfen gewählte Einheit bleibt greifbar, auch wenn man eines ihrer Teile anfasst
+  if(selected?.unit12&&selected.id===d.id&&!d.multi10&&d.path.startsWith(selected.path))d.unit12=selected.path
+  mark12(d)
+ })
+}
+function resizeSelected12(dir){
+ const b=find(selected?.id);if(!b)return
+ const e=last(b).e,leaf=selected.leaf12||selected.path,p=step12(e,selected.path,leaf,dir)
+ if(!p)return msg(dir>0?'Bereits die ganze Seite ausgewählt.':'Kleiner geht es nicht.')
+ selection(b,p);Object.assign(selected,{unit12:true,leaf12:leaf.startsWith(p)?leaf:p,signed9:sign12(e,p)})
+}
+selectParent=function(){resizeSelected12(1)}
+// Gleichung mit Brüchen: beide Seiten mit dem Hauptnenner multiplizieren
+function equationDen12(b){
+ const e=b&&last(b).e
+ if(!e?.r||b.assignment&&!b.assignment.allowed.includes('mul'))return 0
+ const dens=['l','h'].flatMap(s=>terms(un(e[s])).map(t=>{const x=un(t.a),n=is(x,'div')?num(x.b):is(x,'n')?N(x.d):null;return n&&n.d===1?Math.abs(n.n):1}))
+ const n=dens.reduce((x,y)=>x*y/gcd12(x,y||1),1)
+ return n>1&&n<=10000?n:0
+}
+function clearDen12(id){attempt(()=>{const b=find(id),n=equationDen12(b);if(n)both(b,'mul',N(n),'Beide Seiten mit dem Hauptnenner '+n+' multiplizieren')})}
+const select12=selection
+selection=function(b,path){
+ select12(b,path)
+ const pop=$('#pop6'),e=last(b).e,a=get(e,path)
+ if(!pop?.querySelector||!a||selected?.path!==path)return
+ pop.querySelector('[onclick="selectParent()"]')?.remove()
+ const head=pop.querySelector('strong')
+ if(head){head.textContent=unitText12(e,path,a);head.style.display='block'}
+ const n=equationDen12(b)
+ pop.insertAdjacentHTML('beforeend',(n&&(is(a,'div')||path.length===1)?btn('Beide Seiten · '+n,"clearDen12('"+b.id+"')",'Mit dem Hauptnenner multiplizieren'):'')
+  +(path.length>1?btn('Größere Einheit','resizeSelected12(1)'):'')+(a.a||selected.leaf12&&selected.leaf12!==path?btn('Kleinere Einheit','resizeSelected12(-1)'):''))
+ pop.style.top=Math.max($('header').offsetHeight+2,Math.min(innerHeight-pop.offsetHeight-6,parseFloat(pop.style.top)||0))+'px'
+ pop.style.left=Math.max(6,Math.min(innerWidth-pop.offsetWidth-6,parseFloat(pop.style.left)||0))+'px'
+}
+// Pfeil runter: zurück zur kleineren Einheit (Pfeil hoch vergrößert schon)
+document.addEventListener('keydown',ev=>{
+ const el=ev.target
+ if(ev.key!=='ArrowDown'||mode!=='math'||!el?.dataset?.kb||ev.ctrlKey||ev.metaKey||ev.altKey||!el.classList.contains('kbfrom')||!selected?.leaf12)return
+ ev.preventDefault();resizeSelected12(-1);el.classList.add('kbfrom');el.focus();msg('Gewählt: '+unitText12(last(find(selected.id)).e,selected.path,get(last(find(selected.id)).e,selected.path)))
+})
+{const css=document.createElement('style');css.textContent=`
+.board .current .node.g-grab{outline:2px solid #a0502c!important;outline-offset:1px;background:#ffdeca99!important;border-radius:5px}
+.board .current .node.g-grab.dragorigin{opacity:.65}
+.board .current .op.g-sign{background:#ffdeca;box-shadow:0 0 0 2px #a0502c;border-radius:4px}
+.g-floating small{display:block;font-size:13px;opacity:.85}
+.g-floating span{display:block}
+.g-floating span:empty{display:none}
+#pop6 strong{overflow-wrap:anywhere}
+`;document.head.append(css)}
 render();save();
 </script><style id="identity11">
 @media screen{

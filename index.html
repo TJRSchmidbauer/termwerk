@@ -5237,6 +5237,75 @@ function bankSlip(item,raw){
 function clearRecords(){if(!confirm('Lokale Lernspuren löschen?'))return;state.records=[];save();twTeacher()}
 // Unter 340 px rücken die Knöpfe der aktuellen Zeile unter die Rechnung, sonst verdecken sie die rechte Seite.
 {const css=document.createElement('style');css.textContent='@media screen and (max-width:339px){.board6 .board .block.math .step.current{flex-wrap:wrap;justify-content:flex-end}.board6 .board .block.math .step.current .stepbody{flex:1 0 100%}}';document.head.append(css)}
+// Rechnen ohne Zeigegerät: Zahlen, Variablen und Rechenzeichen der aktuellen Zeile sind Tastaturknöpfe.
+// Enter wirkt wie Antippen, Pfeil hoch wählt die größere Einheit, Pfeiltasten am Griff verschieben den Block.
+const kbName=s=>s.replaceAll('*','·')
+function kbDecorate(){
+ for(const line of document.querySelectorAll('.board .block.math .step.current')){
+  const b=find(line.closest('.block').dataset.id);if(!b?.steps)continue
+  const e=last(b).e,seen=new Set
+  for(const el of line.querySelectorAll('[data-op],[data-path],[data-rel]')){
+   const path=el.dataset.op??el.dataset.path,a=path&&get(e,path)
+   if(el.hasAttribute('data-path')&&el.querySelector('[data-path]'))continue
+   const key=(el.hasAttribute('data-op')?'o':'p')+path
+   if(path&&seen.has(key))continue
+   seen.add(key)
+   el.dataset.kb='1';el.tabIndex=0;el.setAttribute('role','button')
+   el.setAttribute('aria-label',el.hasAttribute('data-rel')?'Vergleichszeichen '+e.r:!a?el.textContent:el.hasAttribute('data-op')?'Rechenzeichen '+(el.textContent||'Bruchstrich')+' in '+kbName(str(a)):'Term '+kbName(str(a)))
+  }
+ }
+}
+// Nach dem Neuzeichnen wieder auf dieselbe oder die nächstgrößere Stelle
+function kbRefocus(id,path,op){
+ if(document.activeElement&&document.activeElement!==document.body)return
+ const line=document.querySelector('.block[data-id="'+id+'"] .current');if(!line)return
+ for(let p=path??'';;p=p.slice(0,-1)){
+  const el=(op&&line.querySelector('[data-kb][data-op="'+p+'"]'))||line.querySelector('[data-kb][data-path="'+p+'"]')
+  if(el||!p){(el??line.querySelector('[data-kb]'))?.focus();return}
+ }
+}
+function kbTap(el){
+ const b=find(el.closest('.block').dataset.id),rel=el.hasAttribute('data-rel'),path=el.dataset.op??el.dataset.path
+ const op=el.hasAttribute('data-op')&&!el.dataset.minus9,e=last(b).e
+ active=b.id
+ if(tapSource)placeTarget(b.id+':'+(rel?'=':path))
+ else if(rel)attempt(()=>change(b,{r:flip(e.r),l:e.h,h:e.l},'Gleichungsseiten vertauscht'))
+ else if(op)attempt(()=>{
+  const a=get(e,path)
+  if(is(a,'group')&&path.length>1){const up=path.slice(0,-1),ex=expand(get(e,up));if(ex){change(b,put(e,up,ex),'Klammer ausmultiplizieren');return}}
+  const n=simplify(a)||expand(a)
+  if(!n||eq(a,n)){selection(b,path);msg('Wähle passende Teiloperationen; Punkt vor Strich beachten.')}
+  else change(b,put(e,path,n),'Rechenoperation ausführen')
+ })
+ else selection(b,path)
+ kbRefocus(b.id,path,op)
+}
+document.addEventListener('keydown',ev=>{
+ const el=ev.target
+ if(ev.ctrlKey||ev.metaKey||ev.altKey||!el?.dataset)return
+ if(el.dataset.kb&&mode==='math'){
+  if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();kbTap(el)}
+  else if(ev.key==='ArrowUp'){
+   ev.preventDefault()
+   const id=el.closest('.block').dataset.id,from=selected?.id===id&&el.classList.contains('kbfrom')?selected.path:el.dataset.op??el.dataset.path
+   if(from?.length>1){selection(find(id),from.slice(0,-1));el.classList.add('kbfrom');el.focus();msg('Gewählt: '+kbName(str(get(last(find(id)).e,selected.path))))}
+  }
+  return
+ }
+ const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key]
+ if(!move||!el.dataset.grip)return
+ ev.preventDefault()
+ if(!ev.repeat)checkpoint()
+ const step=ev.shiftKey?50:10
+ for(const id of groupSelection.includes(el.dataset.grip)?groupSelection:[el.dataset.grip]){
+  const b=find(id);b.x=Math.max(0,b.x+move[0]*step);b.y=Math.max(0,b.y+move[1]*step)
+  const box=document.querySelector('.block[data-id="'+id+'"]');box.style.left=b.x+'px';box.style.top=b.y+'px'
+ }
+ scheduleLinks10();save()
+})
+{const css=document.createElement('style');css.textContent='.board [data-kb]:focus-visible{outline:2px solid #a65738;outline-offset:2px}';document.head.append(css)}
+const kbRender=render
+render=function(){kbRender();if(view==='board')kbDecorate()}
 render();save();
 </script><style id="identity11">
 @media screen{

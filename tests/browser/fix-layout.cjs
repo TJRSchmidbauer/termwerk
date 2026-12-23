@@ -41,6 +41,46 @@ checks.schmal=async browser=>{
  }
 }
 
+// 3
+const sheet=(page,src)=>page.evaluate(src=>{const b=mathblock(src,40,30);state.blocks=[b];state.tipDone=true;active=b.id;render()},src)
+const lastLine=page=>page.evaluate(()=>estr(last(state.blocks[0]).e).replace(/\s/g,''))
+const kb=(page,path,op=false)=>page.locator('.current [data-kb]['+(op?'data-op':'data-path')+'="'+path+'"]').first()
+checks.tastatur=async browser=>{
+ const page=await open(browser)
+ await sheet(page,'3+4=x')
+ await page.locator('.grip').focus()
+ let found=false
+ for(let i=0;i<8&&!found;i++){await page.keyboard.press('Tab');found=await page.evaluate(()=>!!document.activeElement.dataset.kb)}
+ assert.ok(found,'Tab erreicht die Rechnung')
+ // Rechenzeichen: Enter rechnet, der Fokus bleibt auf dem Blatt
+ await kb(page,'l',true).press('Enter')
+ assert.equal(await lastLine(page),'7=x')
+ assert.ok(await page.evaluate(()=>!!document.activeElement.dataset.kb),'Fokus nach dem Rechnen')
+ // Vergleichszeichen: Seiten tauschen
+ await page.locator('.current [data-kb][data-rel]').press('Enter')
+ assert.equal(await lastLine(page),'x=7')
+ // Term wählen, Ziel wählen
+ await sheet(page,'x+1=5')
+ await kb(page,'lb').press('Enter')
+ assert.equal(await page.evaluate(()=>selected?.path),'lb')
+ // größere Einheit
+ await kb(page,'lb').press('ArrowUp')
+ assert.equal(await page.evaluate(()=>selected?.path),'l')
+ await page.keyboard.press('Escape')
+ await kb(page,'lb').press('Enter')
+ await page.evaluate(()=>beginTap())
+ await kb(page,'h').press('Enter')
+ assert.match(await lastLine(page),/^x\+1-1=5-1$|^x=5-1$|^x=4$/)
+ // Griff: Pfeiltasten
+ const at=()=>page.evaluate(()=>[state.blocks[0].x,state.blocks[0].y])
+ const [x,y]=await at()
+ await page.locator('.grip').press('ArrowRight');await page.locator('.grip').press('Shift+ArrowDown')
+ assert.deepEqual(await at(),[x+10,y+50])
+ assert.ok(await page.evaluate(()=>document.activeElement.matches('.grip')))
+ assert.equal(await page.locator('.block').evaluate(e=>e.style.left),x+10+'px')
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

@@ -833,7 +833,7 @@ bankAdd('root',3,'Wurzelregel korrigieren','Beurteile die Behauptung √(x²) = 
 bankAdd('quad',3,'Nullstellen ohne Lösungsformel','Entscheide abhängig von c, wie viele reelle Nullstellen y = (x − 2)² + c besitzt. Begründe anhand des Graphen oder der Scheitelpunktform.','y=(x-2)^2+c',
   ['Isoliere das Quadrat in der Nullstellengleichung.','Untersuche, wann die rechte Seite positiv, null oder negativ ist.'],
   ['(x − 2)² = −c.','Für c < 0 gibt es zwei Lösungen, für c = 0 genau x = 2, für c > 0 keine reelle Lösung.','Der Scheitel liegt bei (2 | c). Die nach oben geöffnete Parabel schneidet, berührt oder verfehlt die x-Achse.']);
-const bankState = {query:'',grade:'',topic:'',afb:'',page:0};
+const bankState = {query:'',grade:'',topic:'',afb:'',level:'',page:0};
 const bankPageSize = 12;
 const bankSort = Object.keys(bankTopics);
 const bankOrdered = bankItems.slice().sort((a,b)=>bankSort.indexOf(a.topic)-bankSort.indexOf(b.topic)||a.afb-b.afb||a.id-b.id);
@@ -848,6 +848,7 @@ function bankPage() {
       <label>Jahrgang<select id="bank-grade"><option value="">Alle Jahrgänge</option><option value="7">7. Klasse</option><option value="8">8. Klasse</option><option value="9">9. Klasse</option></select></label>
       <label>Lernbereich<select id="bank-topic"><option value="">Alle Lernbereiche</option>${bankSort.map(key=>`<option value="${key}">${esc(bankTopics[key][2])}</option>`).join('')}</select></label>
       <label>Anforderungsbereich<select id="bank-afb"><option value="">Alle Anforderungen</option>${[1,2,3].map(n=>`<option value="${n}">AFB ${'I'.repeat(n)} · ${bankLabels[n]}</option>`).join('')}</select></label>
+      <label>Stufe<select id="bank-level"><option value="">Alle Stufen</option>${[1,2,3].map(n=>`<option value="${n}">${bankStars(n)} · Stufe ${n} von 3</option>`).join('')}</select></label>
     </div>
     <div class="bank-results">
       <strong id="bank-count" aria-live="polite"></strong>
@@ -860,7 +861,7 @@ function bankPage() {
       <ul>${[7,8,9].map(n=>`<li>Mathematik ${n} am Gymnasium</li>`).join('')}</ul>
     </details>
   </section>`;
-  for(const key of ['query','grade','topic','afb']){
+  for(const key of ['query','grade','topic','afb','level']){
     const control = $(key==='query' ? '#bank-search' : '#bank-'+key);
     control.value = bankState[key];
     control.addEventListener(key==='query'?'input':'change',()=>{
@@ -876,12 +877,12 @@ function bankPage() {
   bankResults();
 }
 function bankReset() {
-  Object.assign(bankState,{query:'',grade:'',topic:'',afb:'',page:0});
+  Object.assign(bankState,{query:'',grade:'',topic:'',afb:'',level:'',page:0});
   bankPage();
   $('#bank-search').focus();
 }
 function bankResults() {
-  const {query,grade,topic,afb,page} = bankState;
+  const {query,grade,topic,afb,level,page} = bankState;
   const normalize = value=>value.toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
   const words = normalize(query.trim()).split(/\s+/).filter(Boolean);
   for(const option of $('#bank-topic').options){
@@ -889,7 +890,7 @@ function bankResults() {
   }
   const matches = bankOrdered.filter(item=>{
     const [year,code,name]=bankTopics[item.topic];
-    if((grade && String(year)!==grade)||(topic && item.topic!==topic)||(afb && String(item.afb)!==afb))return false;
+    if((grade && String(year)!==grade)||(topic && item.topic!==topic)||(afb && String(item.afb)!==afb)||(level && String(item.afb)!==level))return false;
     const searchable = normalize([year,code,name,item.title,item.prompt,...item.starts].join(' '));
     return words.every(word=>searchable.includes(word));
   });
@@ -915,8 +916,8 @@ function bankCard(item) {
     number:'Ergebnis als Zahl',term:'Ergebnis als Term',radical:'Ergebnis als Wurzelterm',
     pair:'Zwei Zahlen, getrennt durch ;',set:'Lösungen, getrennt durch ;',relation:'Ergebnis als Ungleichung'
   })[check[0]];
-  return `<article class="tile bank-task">
-    <div class="inline"><span class="pill">Klasse ${year}</span><span class="pill" title="${bankLabels[afb]}">AFB ${'I'.repeat(afb)}</span></div>
+  return `<article class="tile bank-task" data-bank="${id}" tabindex="-1">
+    <div class="inline"><span class="pill">Klasse ${year}</span><span class="pill" title="${bankLabels[afb]}">AFB ${'I'.repeat(afb)}</span><span class="pill bank-stars" role="img" aria-label="Stufe ${afb} von 3">${bankStars(afb)}</span></div>
     <div class="bank-topic">${esc(code+' · '+name)}</div>
     <h3>${esc(title)}</h3>
     <p>${esc(prompt)}</p>
@@ -927,7 +928,8 @@ function bankCard(item) {
     ${check?`<form class="bank-check" onsubmit="bankCheck(${id});return false">
       <label for="bank-answer-${id}">${inputLabel}</label>
       <div><input required id="bank-answer-${id}" spellcheck="false" autocomplete="off" maxlength="160"><button type="submit">Prüfen</button></div>
-      <div class="bank-response" id="bank-feedback-${id}" aria-live="polite"></div></form>`:''}
+      <div class="bank-response" id="bank-feedback-${id}" aria-live="polite"></div></form>
+    <div class="bank-next" id="bank-next-${id}" aria-live="polite"></div>`:''}
     <details><summary>${check?'Lösungsweg':'Musterlösung zum Abgleichen'}</summary>
       <ol>${steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol>
     </details>
@@ -983,6 +985,7 @@ function bankCheck(id) {
     }
     feedback.textContent = correct?'Richtig!':type==='term'?'Noch nicht richtig. Prüfe Vorzeichen und fasse gleichartige Summanden zusammen.':'Noch nicht richtig. Prüfe deinen Rechenweg oder öffne einen Hinweis.';
     feedback.dataset.result = correct?'right':'retry';twLog(bankTopics[bankItems[id].topic][2],correct?0:1);
+    bankAfter(id,correct,input);
   }catch(error){
     feedback.textContent = error.message;
     feedback.dataset.result = 'retry';
@@ -4895,7 +4898,7 @@ const planAreas=()=>[...new Set(Object.values(bankTopics).map(t=>t[1]))].sort((a
 const planKeys=code=>Object.keys(bankTopics).filter(k=>bankTopics[k][1]===code)
 const planGrade=code=>String(bankTopics[planKeys(code)[0]][0])
 const planName=code=>code+' · '+planKeys(code).map(k=>bankTopics[k][2]).join(', ')
-const planRow=(title,meta,label,call)=>'<li><span class="plan-title">'+esc(title)+(meta?' <small>'+meta+'</small>':'')+'</span><button type="button" aria-label="'+esc(title+': '+label)+'" onclick="'+call+'">'+label+'</button></li>'
+const planRow=(title,meta,label,call,extra='')=>'<li><span class="plan-title">'+esc(title)+(meta?' <small>'+meta+'</small>':'')+extra+'</span><button type="button" aria-label="'+esc(title+': '+label)+'" onclick="'+call+'">'+label+'</button></li>'
 const planSection=(name,rows,count=rows.length)=>'<h3>'+name+' <span class="pill">'+count+'</span></h3>'+(rows.length?'<ul class="plan-list">'+rows.join('')+'</ul>':'<p class="plan-none">'+name+': hier noch nichts.</p>')
 const planCardRow=i=>planRow(lessons[i][0],'','Ausprobieren','loadLesson('+i+')')
 function planGroup(code){
@@ -4904,7 +4907,7 @@ function planGroup(code){
  const ways=mine(wayTasks),texts=mine(txtTasks),cards=lessons.map((l,i)=>i).filter(i=>planCards[i]===code)
  const total=counts.reduce((sum,[,n])=>sum+n,0)
  return '<article class="tile plan-group" data-code="'+code+'"><h2>'+esc(planName(code))+'</h2>'+(total||ways.length||texts.length||cards.length?
-  planSection('Aufgabensammlung',counts.map(([k,n])=>planRow(bankTopics[k][2],n===1?'1 Aufgabe':n+' Aufgaben','In der Sammlung zeigen','planBank(\''+k+'\')')),total)+
+  planSection('Aufgabensammlung',counts.map(([k,n])=>planRow(bankTopics[k][2],n===1?'1 Aufgabe':n+' Aufgaben','In der Sammlung zeigen','planBank(\''+k+'\')',planLevels(k))),total)+
   planSection('Rechenwege',ways.map(q=>planRow(q.title,wayFormatName[q.format]+' · <span id="way-state-'+esc(q.id)+'">'+esc(wayStatus(q))+'</span>',
    q.format==='fehlersuche'?'Rechnung prüfen':'Auf dem Blatt rechnen',(q.format==='fehlersuche'?'wayOpen':'wayStart')+'(\''+esc(q.id)+'\')')))+
   planSection('Textaufgaben',texts.map(q=>planRow(q.title,txtStatus(q.id),'Aufgabe öffnen','txtOpen(\''+q.id+'\')')))+
@@ -4924,11 +4927,57 @@ function planPage(){
 }
 function planShow(key,value){planFilter[key]=value;planPage();$('#plan-'+key)?.focus?.()}
 function planBank(topic){
- Object.assign(bankState,{query:'',grade:String(bankTopics[topic][0]),topic,afb:'',page:0})
+ Object.assign(bankState,{query:'',grade:String(bankTopics[topic][0]),topic,afb:'',level:'',page:0})
  go('tasks');window.scrollTo?.(0,0)
 }
 routes5.plan=planPage
 menus9.nav.Unterricht.push(['Lehrplan','plan'])
+
+// ---------- Stufen ★ bis ★★★ in der Aufgabensammlung ----------
+// Die Stufe ist der Anforderungsbereich (AFB I = ★). Fehlversuche und gelöste
+// Aufgaben gelten nur für diese Sitzung und werden nicht gespeichert.
+const bankStars=n=>'★'.repeat(n)
+const bankMisses=new Map(),bankSolved=new Set()
+const bankLevels=topic=>[1,2,3].filter(n=>bankItems.some(q=>q.topic===topic&&q.afb===n))
+// Nächste andere Aufgabe des Themas auf dieser Stufe, ungelöste zuerst
+function bankPick(item,level){
+ const list=bankItems.filter(q=>q.topic===item.topic&&q.afb===level&&q.id!==item.id)
+ const round=[...list.filter(q=>q.id>item.id),...list.filter(q=>q.id<item.id)]
+ return round.find(q=>!bankSolved.has(q.id))??round[0]
+}
+function bankStepButton(word,target){
+ return target?'<button type="button" aria-label="'+word+' Stufe '+target.afb+' von 3" onclick="bankOpen('+target.id+',this)">'+word+' '+bankStars(target.afb)+'</button>':''
+}
+function bankAfter(id,correct,input){
+ const item=bankItems[id],card=input.closest('.bank-task'),next=card.querySelector('.bank-next')
+ if(correct){
+  bankSolved.add(id);bankMisses.delete(id)
+  const higher=bankLevels(item.topic).find(n=>n>item.afb)
+  next.innerHTML=bankStepButton(higher?'Schwerer:':'Noch eine',bankPick(item,higher??item.afb))
+  return
+ }
+ const misses=(bankMisses.get(id)??0)+1;bankMisses.set(id,misses)
+ if(misses<2){next.innerHTML='';return}
+ card.querySelector('details').open=true // Hinweis 1
+ const lower=bankLevels(item.topic).filter(n=>n<item.afb).pop()
+ next.innerHTML=lower?bankStepButton('Leichter:',bankPick(item,lower)):''
+}
+// Die neue Aufgabe steht hinter der alten; Filter, Arbeitsblatt und Antworten bleiben stehen.
+function bankOpen(id,button){
+ let target=document.querySelector('.bank-task[data-bank="'+id+'"]')
+ if(!target){
+  const card=button.closest('.bank-task')
+  card.insertAdjacentHTML('afterend',bankCard(bankItems[id]));target=card.nextElementSibling
+ }
+ target.focus({preventScroll:true});target.scrollIntoView({block:'start'})
+}
+const planLevels=topic=>' <small class="plan-levels">'+bankLevels(topic).map(n=>{
+ const count=bankItems.filter(q=>q.topic===topic&&q.afb===n).length
+ return '<span role="img" aria-label="Stufe '+n+' von 3: '+count+(count===1?' Aufgabe':' Aufgaben')+'">'+bankStars(n)+' '+count+'</span>'
+}).join(' ')+'</small>'
+const levelStyle=document.createElement('style')
+levelStyle.textContent='.bank-stars{white-space:nowrap}.bank-task{scroll-margin-top:90px}.bank-next:empty{display:none}.bank-next button{min-height:44px}.plan-levels{display:block}.plan-levels span{display:inline-block;white-space:nowrap;margin-right:6px}'
+document.head.append(levelStyle)
 
 render();save();
 </script><style id="identity11">

@@ -45,7 +45,7 @@ async function session(browser,size,hash='',init){
  s.window=async(shot)=>{
   const modal=page.locator('#modal[open]')
   await modal.locator('.share-code').waitFor()
-  assert((await modal.textContent()).includes('Der Code enthält die Aufgabe selbst. Es wird nichts hochgeladen.'))
+  assert.match(await modal.textContent(),/Der Code (enthält die Aufgabe selbst|verweist auf Aufgaben, die in Termwerk enthalten sind)[^<]*\. Es wird nichts hochgeladen\./)
   const value=await modal.getByRole('textbox',{name:'Link'}).inputValue()
   assert(value.startsWith('https://tjrschmidbauer.github.io/Termwerkstatt/#t1='),value)
   await s.fits('Fenster');await s.shot(shot+'-fenster')

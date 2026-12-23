@@ -94,6 +94,35 @@ async function openStrict(browser){
  assert.deepEqual(s.errors,[]);await s.context.close()
 }
 
+// Kleine Punkte: gesetzte Formeln, passende Sätze, Umzug, Fokus
+async function details(browser){
+ const s=await session(browser,SIZES[1]),{page}=s
+ const link=items=>url+'#t1='+Buffer.from(JSON.stringify({v:1,i:items})).toString('base64url')
+ // Umzug: auf dem unveränderten Startblatt ist „Alles ersetzen“ hervorgehoben
+ const file=await page.evaluate(()=>backupMake().text),primary=()=>page.locator('.backup-preview button.primary').allTextContents()
+ await s.menu();assert((await page.locator('.backup-page').textContent()).includes('Wähle beim Umzug „Alles ersetzen“'))
+ await s.load(file);assert.deepEqual(await primary(),['Alles ersetzen'])
+ await page.evaluate(()=>{both(state.blocks[0],'sub',N(1));go('app')})
+ await s.load(file);assert.deepEqual(await primary(),['Fortschritt ergänzen'])
+ // Link bei offener App: Fokus auf die Überschrift; Begründungen sind gesetzt
+ await page.evaluate(h=>{location.hash=h},link([{k:'r',t:'Weg',l:[['x^2=6',''],['x=±sqrt(6)','sqrt(6) ziehen: x^2']]}]).split('#')[1])
+ await page.getByRole('heading',{name:'Aufgaben für dich'}).waitFor()
+ assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Aufgaben für dich')
+ const card=await page.locator('.share-card').textContent()
+ assert(card.includes('√(6) ziehen: x²'),card);assert(!/sqrt|\^/.test(card),card)
+ // Ziel einer Aufgabe gesetzt
+ const hint=await page.evaluate(()=>{const b=mathblock('x^2-9=0');b.assignment={title:'Z',goal:'x^2=9',help:'h',allowed:[]};state.blocks=[b];go('board');return [...document.querySelectorAll('.block .hint')].map(e=>e.textContent).join()})
+ assert(hint.includes('Ziel x²=9'),hint)
+ // Der Satz im Teilen-Fenster passt zum Inhalt
+ const said=async items=>{await page.evaluate(i=>shareOpen(i),items);const t=await page.locator('#modal p').first().textContent();await page.evaluate(()=>closeModal());return t}
+ const own={k:'a',t:'T',p:'',s:['2x=4'],h:''},way={k:'w',id:'eq-zwei-wege-klammer'},text={k:'x',id:await page.evaluate(()=>txtTasks[0].id)}
+ assert.equal(await said([own]),'Der Code enthält die Aufgabe selbst. Es wird nichts hochgeladen.')
+ assert.equal(await said([{k:'r',l:[['x=1','']]}]),'Der Code enthält die Aufgabe selbst. Es wird nichts hochgeladen.')
+ for(const item of [way,text,await page.evaluate(()=>shareBankItem(bankItems[0]))])
+  assert.equal(await said([item]),'Der Code verweist auf Aufgaben, die in Termwerk enthalten sind. Es wird nichts hochgeladen.',item.k)
+ assert.equal(await said([own,way]),'Der Code enthält eigene Aufgaben und Wege selbst und verweist für die übrigen auf Aufgaben, die in Termwerk enthalten sind. Es wird nichts hochgeladen.')
+ assert.deepEqual(s.errors,[]);await s.context.close()
+}
 async function main(){
  const browser=await chromium.launch()
  try{
@@ -122,7 +151,7 @@ async function main(){
   await s.load(file)
   const preview=await page.locator('#backupPreview').textContent()
   assert.match(preview,/Sicherung vom \d\d\.\d\d\.\d{4}/);assert(preview.includes('Rechnungen'));assert(preview.includes('1 gelöste Aufgabe'))
-  assert(preview.includes('Ist eine Aufgabe in der Datei weiter, gilt der Stand aus der Datei.'))
+  assert(preview.includes('Dazu kommt, was in der Datei weiter ist'));assert(!preview.includes('gilt der Stand aus der Datei'),'ein Satz genügt')
   await s.fits('Vorschau');await s.shot('vorschau')
   const other=await disk()
   await s.press('Fortschritt ergänzen')
@@ -183,7 +212,7 @@ async function main(){
    await s.press('Alles ersetzen');await s.fits('Rückfrage');await s.press('Jetzt ersetzen');await s.fits('Ersetzt');await s.shot('ersetzt')
    assert.deepEqual(s.errors,[],size.name);await s.context.close()
   }
-  await twoTabs(browser);await openStrict(browser)
+  await twoTabs(browser);await openStrict(browser);await details(browser)
  }finally{await browser.close()}
 }
 main().then(()=>console.log('sicherung (Browser): PASS'),e=>{console.error(e);process.exit(1)})

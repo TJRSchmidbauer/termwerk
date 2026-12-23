@@ -276,10 +276,10 @@ function get(e,path){let a=e;for(let k of path)a=a?.[k];return a}function put(e,
 function safe(e){function walk(a){if(!a)return;if(is(a,'div')){let n=num(a.b);if(n&&zero(n))throw Error('Division durch null.');}if(is(a,'sqrt')){let n=num(a.a);if(n&&n.n<0)throw Error('Negative Zahl unter der reellen Quadratwurzel.')}if(is(a,'pow')){let x=num(a.a),y=num(a.b);if(x&&y&&zero(x)&&y.n<=0)throw Error('Nicht definierte Potenz.')}walk(a.a);walk(a.b)}walk(e.l);walk(e.h);return e}
 const defaults={fast:false,manual:false,decimal:true,showMul:true,mulVersion:7,background:'dots',hints:true,zoom:1,autoFlip:false,focus:false,teacher:false};
 function dotPreferences7(old){return {...defaults,...old,showMul:old?.mulVersion===7?old.showMul!==false:true,mulVersion:7}}
-let state;try{state=JSON.parse(localStorage.getItem('termwerk-v1'))}catch{};function mathblock(s,x=14,y=18){return {id:uid(),kind:'math',x,y,steps:[{e:safe(parse(s)),why:'Start'}]}}
+var tabSeen,tabRedraw,tabTimer;let state;try{tabSeen=localStorage.getItem('termwerk-v1');state=JSON.parse(tabSeen)}catch{};function mathblock(s,x=14,y=18){return {id:uid(),kind:'math',x,y,steps:[{e:safe(parse(s)),why:'Start'}]}}
 if(!state||!Array.isArray(state.blocks))state={title:'Meine Arbeitsfläche',blocks:[mathblock('2x+1=5')],settings:{...defaults},progress:{},ink:[]};state.settings=dotPreferences7(state.settings);state.ink??=[];state.progress??={};let view='board',mode='math',selected=null,active=state.blocks[0]?.id,undo=[],redo=[],drawColor='#286b63',drawing=false,groupSelection=[],toastTimer,drag=null;
 const last=b=>b.steps.at(-1), find=id=>state.blocks.find(b=>b.id===id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){if(backupStale())return;try{localStorage.setItem('termwerk-v1',JSON.stringify(state));$('#saved').textContent='Lokal gespeichert'}catch{$('#saved').textContent='Speichern nicht möglich'}}
+function save(){if(backupStale()||tabRedraw==='now')return;if(tabTake())tabTimer=setTimeout(tabSync,0);try{const s=JSON.stringify(state);localStorage.setItem('termwerk-v1',s);tabSeen=s;$('#saved').textContent='Lokal gespeichert'}catch{$('#saved').textContent='Speichern nicht möglich'}}
 function snapshot8(){return JSON.stringify({sheet:state,focus:active,writing:mode==='ink7'?ink7Session:''})}
 function checkpoint(){undo.push(snapshot8());if(undo.length>100)undo.shift();redo=[]}
 function restore(from,to){
@@ -1042,7 +1042,7 @@ let counts=new Map;for(let {topic,event} of twRecords()){let v=counts.get(topic)
 $('#root').innerHTML=`<section class="viewpage"><h1>Unterricht</h1><p>Eigene Aufgaben und Lernspuren auf diesem Gerät</p><div class="grid"><article class="tile"><h3>${i<0?'Aufgabe erstellen':'Aufgabe bearbeiten'}</h3><form id="maker" class="maker">${['Titel','Jahrgang','Startterm','Zielterm','Hinweis'].map((l,j)=>'<label>'+l+'<input required name="'+j+'" value="'+esc(q[['title','grade','start','goal','help'][j]])+'"></label>').join('')}<fieldset><legend>Erlaubte Schritte</legend>${['add','sub','mul','div','reduce'].map((k,j)=>'<label><input type="checkbox" name="ops" value="'+k+'" '+(q.allowed.includes(k)?'checked':'')+'> '+['Addieren','Subtrahieren','Multiplizieren','Dividieren','Vereinfachen und Umformen'][j]+'</label>').join('')}</fieldset><button class="primary">Aufgabe speichern</button></form></article><article class="tile"><h3>Meine Aufgaben</h3>${(state.custom||[]).map((a,j)=>'<p><b>'+esc(a.grade+' · '+a.title)+'</b></p>'+formula(parse(a.start))+btn('Starten','twStart('+j+')')+btn('Bearbeiten','twTeacher('+j+')')).join('')||'<p>Erstelle links deine erste Aufgabe.</p>'}<p>Der JSON-Export im Dateimenü enthält auch eigene Aufgaben und Lernspuren.</p></article></div><h2>Lernspuren</h2><p>Letzte 500 Ereignisse auf diesem Gerät. Abgelehnte Schritte können auch Bedienfehler sein. Die Zahlen sind keine Leistungsbewertung.</p><div style="overflow:auto"><table class="vtable"><tr><th>Thema</th><th>Schritte / Treffer</th><th>Abgelehnt / erneut</th><th>Hilfen</th></tr>${[...counts].map(([k,v])=>'<tr><th>'+esc(k)+'</th>'+v.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</table></div>${btn('Lernspuren löschen','if(confirm("Lokale Lernspuren löschen?")){state.records=[];save();twTeacher()}')}</section>`
 $('#maker').onsubmit=ev=>{ev.preventDefault();attempt(()=>{let f=new FormData(ev.target),[title,grade,start,goal,help]=[0,1,2,3,4].map(n=>f.get(String(n)).trim()),allowed=f.getAll('ops');let a=safe(parse(start)),b=safe(parse(goal));if(!allowed.length||eq(a,b)||!equivalent(a,b))throw Error('Wähle mindestens eine Regel und zwei verschiedene, nachweislich äquivalente Ausdrücke.');state.custom??=[];state.custom[i<0?state.custom.length:i]={title,grade,start,goal,help,allowed};save();twTeacher();msg('Gespeichert. Prüfe den Lösungsweg mit den gewählten Regeln.')})}}
 function twStart(i){let q=state.custom[i],b=mathblock(q.start,placement().x,32);checkpoint();b.assignment=clone(q);state.blocks.push(b);active=b.id;go('board');scrollActive();save()}
-const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q||q.way)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b> · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(q.goal.replaceAll('*','·')))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
+const twBlock=blockHTML;blockHTML=function(b){let h=twBlock(b),q=b.assignment;if(!q||q.way)return h;return h.replace('</article>','<div class="hint"><b>'+esc(q.title)+'</b> · '+(eq(last(b).e,parse(q.goal))?'Ziel erreicht':'Ziel '+esc(beamText(q.goal)))+'<details><summary>Hinweis</summary>'+esc(q.help)+'</details></div></article>')}
 let twTopic=b=>b?.subject||b?.assignment?.title||({div:'Brüche',mul:'Produkte',pow:'Potenzen',add:'Summen',sub:'Differenzen'}[b?.steps?.[0]?.e.l.t]||'Terme')
 let twBoth=both,twChange=change,twMsg=msg,twHint=nextHint;
 both=function(b,op,...args){if(b.assignment&&!b.assignment.allowed.includes(op))throw Error('Diese Operation ist für die Aufgabe gesperrt.');return twBoth(b,op,...args)}
@@ -3358,12 +3358,18 @@ function shareFit(){
  button.hidden=!large;button.classList.toggle('primary',!width)
 }
 window.addEventListener('resize',shareFit)
+// Eigene Aufgaben und Wege stecken im Code, alles andere nur als Verweis
+function shareContent(items){
+ const own=items.some(q=>q.k==='a'||q.k==='r'),other=items.some(q=>q.k!=='a'&&q.k!=='r')
+ return !other?'Der Code enthält die Aufgabe selbst.':!own?'Der Code verweist auf Aufgaben, die in Termwerk enthalten sind.':
+  'Der Code enthält eigene Aufgaben und Wege selbst und verweist für die übrigen auf Aufgaben, die in Termwerk enthalten sind.'
+}
 function shareOpen(items,titel='Teilen'){
  let link,svg=''
  try{link=shareLink(items)}catch(e){openModal(titel,'','<p class="hint error" role="alert">'+esc(e.message)+'</p>',null);return}
  try{svg=shareSVG(link)}catch{}
  shareShown={link,titel,svg,fields:+svg.match(/viewBox="0 0 (\d+)/)?.[1]}
- openModal(titel,'','<p>Der Code enthält die Aufgabe selbst. Es wird nichts hochgeladen.</p>'+
+ openModal(titel,'','<p>'+shareContent(items)+' Es wird nichts hochgeladen.</p>'+
   (svg?'<div class="share-code"></div>':'<p class="hint" role="alert">Für einen QR-Code ist das zu viel. Kopiere den Link oder teile weniger auf einmal.</p>')+
   '<div class="inline share-actions">'+(svg?shareButton('shareBig()','Groß anzeigen').replace('share-btn','share-btn share-enlarge'):'')+shareButton('shareCopy()','Link kopieren')+
   (typeof navigator!=='undefined'&&navigator.share?shareButton('shareSend()','Teilen'):'')+'</div><p id="shareSaid" aria-live="polite"></p>'+
@@ -3483,7 +3489,7 @@ function shareCard(q,i){
   return bankCard(item).replace('tile bank-task','tile bank-task share-card').replace(/<button class="bank-load"[^>]*>[^<]*<\/button>/,()=>'<button type="button" class="primary bank-load" onclick="shareAdd('+i+')">Auf dem Blatt rechnen</button>')
  }
  if(q.k==='a')return card(q.t||'Aufgabe',(q.p?'<p>'+esc(q.p)+'</p>':'')+q.s.map(shareShow).join('')+add('Auf dem Blatt rechnen'))
- if(q.k==='r')return card(q.t||'Gelöster Weg',q.l.map(([text,why])=>shareShow(text)+(why?'<small>'+esc(why)+'</small>':'')).join('')+add('Auf das Blatt legen'))
+ if(q.k==='r')return card(q.t||'Gelöster Weg',q.l.map(([text,why])=>shareShow(text)+(why?'<small>'+esc(beamText(why))+'</small>':'')).join('')+add('Auf das Blatt legen'))
  if(q.k==='w'){const task=wayTask(q.id);return task?card(task.title,'<p>'+esc(task.prompt)+'</p>'+shareShow(task.start)+add(shareSearch(q)?'Rechnung prüfen':'Auf das Blatt legen')):unknown}
  const task=shareText(q.id)
  return task?card(task.title,'<p>'+esc(task.prompt)+'</p>'+add('Aufgabe öffnen')):unknown
@@ -3539,6 +3545,7 @@ window.addEventListener('hashchange',()=>{
  $('#shareBig')?.close?.()
  if($('#modal').open)closeModal()
  go('shared')
+ const head=$('#root h1');if(head){head.tabIndex=-1;head.focus()}
 })
 
 // Beamer-Ansicht: bis zu vier Rechenwege groß nebeneinander. Liest Blatt und Speicher nur.
@@ -4391,6 +4398,7 @@ const backupSolved=(ways,texts)=>Object.entries(ways.tasks).filter(([id,x])=>way
 
 // Speichern
 function backupMake(){
+ tabTake()
  const {custom=[],records=[],...blatt}=JSON.parse(JSON.stringify(state)),now=new Date(),two=n=>String(n).padStart(2,'0')
  const texts=Object.fromEntries(Object.entries(txtLoad()).filter(([id,x])=>backupId(id)&&wayObj(x)))
  return {name:'Termwerk-Sicherung-'+now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate())+'.json',
@@ -4465,7 +4473,7 @@ function backupHalt(){
 function backupCommit(writes){
  const mark=Date.now().toString(36)+'-'+uid()
  if(!backupWrite(writes,backupMarkKey,mark))return false
- backupMark=mark;return true
+ backupMark=mark;tabSeen=writes[backupKey];return true
 }
 // Nach dem Schreiben zeigt auch dieser Tab nur noch den neuen Stand
 function backupRefresh(){
@@ -4530,6 +4538,7 @@ function backupUnionTexts(other){
 }
 // false: nichts geändert, weil sich nicht speichern ließ
 function backupApply(data,modus){
+ tabTake()
  backupTorn=false
  if(data?.art!=='sicherung'||!['merge','replace'].includes(modus)||backupStale())return false
  let before;try{before=backupSnapshot()}catch{return false}
@@ -4593,13 +4602,19 @@ function backupOpen(text){
  $('#backupPreview h3')?.focus?.()
 }
 const backupCount=(n,one,many)=>n+' '+(n===1?one:many)
+// Noch das Startblatt: dann zieht jemand um, und „Alles ersetzen“ ist das Richtige
+function backupPristine(){
+ const b=state.blocks[0]
+ return state.title==='Meine Arbeitsfläche'&&state.blocks.length===1&&b.kind==='math'&&b.steps.length===1&&estr(b.steps[0].e)===estr(parse('2x+1=5'))&&
+  !state.ink.length&&!state.custom?.length&&!state.records?.length
+}
 function backupPreviewShow(){
  const box=$('#backupPreview');if(!box)return
- const d=backupShown?.info
+ const d=backupShown?.info,move=backupPristine()
  box.innerHTML=!d?'':'<article class="tile backup-preview"><h3 tabindex="-1">Sicherung vom '+esc(new Date(d.datum).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))+' Uhr</h3>'+
   '<p>'+backupCount(d.rechnungen,'Rechnung','Rechnungen')+' · '+backupCount(d.geloest,'gelöste Aufgabe','gelöste Aufgaben')+' · '+backupCount(d.eigene,'eigene Aufgabe','eigene Aufgaben')+'</p>'+
-  '<p><b>Fortschritt ergänzen:</b> Dein Blatt bleibt. Dazu kommt, was in der Datei weiter ist, und neue eigene Aufgaben. Ist eine Aufgabe in der Datei weiter, gilt der Stand aus der Datei.</p><p><b>Alles ersetzen:</b> Blatt, Aufgaben und Fortschritt sind danach wie in der Datei.</p>'+
-  '<div class="inline"><button type="button" class="primary" onclick="backupMerge()">Fortschritt ergänzen</button><button type="button" onclick="backupAsk()">Alles ersetzen</button><button type="button" onclick="backupDrop()">Abbrechen</button></div></article>'
+  '<p><b>Fortschritt ergänzen:</b> Dein Blatt bleibt. Dazu kommt, was in der Datei weiter ist, und neue eigene Aufgaben.</p><p><b>Alles ersetzen:</b> Blatt, Aufgaben und Fortschritt sind danach wie in der Datei.</p>'+
+  '<div class="inline"><button type="button"'+(move?'':' class="primary"')+' onclick="backupMerge()">Fortschritt ergänzen</button><button type="button"'+(move?' class="primary"':'')+' onclick="backupAsk()">Alles ersetzen</button><button type="button" onclick="backupDrop()">Abbrechen</button></div></article>'
 }
 function backupDrop(){backupShown=null;backupPreviewShow();$('#backupLoad')?.focus?.()}
 function backupDone(ok,text){
@@ -4618,7 +4633,7 @@ function backupBack(){
 
 // Als App und ohne Netz
 const pwaWeb=typeof location!=='undefined'&&(location.protocol==='https:'||location.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))
-let pwaPrompt=null,pwaForeign=false
+let pwaPrompt=null
 const pwaInstalled=()=>typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches||typeof navigator!=='undefined'&&navigator.standalone===true
 function pwaAppHTML(){
  if(pwaInstalled())return '<p>Termwerk läuft als App.</p>'
@@ -4649,7 +4664,7 @@ function appPage(){
   '<article class="tile"><h3>Sicherung</h3><p>Eine Datei mit Blatt, eigenen Aufgaben, Lernspuren, Rechenwegen und Textaufgaben. Sie bleibt bei dir, nichts wird hochgeladen.</p><div class="inline"><button type="button" class="primary" onclick="backupSave()">Sicherung speichern</button><button type="button" id="backupLoad" onclick="backupPick()">Sicherung laden</button></div>'+
   (backupBefore?'<div class="inline"><button type="button" onclick="backupBack()">Rückgängig machen</button></div>':'')+
   '<p id="backupSaid" class="backup-said" role="status" tabindex="-1">'+esc(backupNote)+'</p></article>'+
-  '<article class="tile"><h3>Als App</h3><div id="pwaApp">'+pwaAppHTML()+'</div><p id="pwaOffline" aria-live="polite"></p><p>Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Speichere vorher eine Sicherung und lade sie in der App.</p></article>'+
+  '<article class="tile"><h3>Als App</h3><div id="pwaApp">'+pwaAppHTML()+'</div><p id="pwaOffline" aria-live="polite"></p><p>Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Speichere vorher eine Sicherung und lade sie in der App. Wähle beim Umzug „Alles ersetzen“.</p></article>'+
   '</div><div id="backupPreview"></div></section>'
  backupPreviewShow();pwaShow()
 }
@@ -4660,6 +4675,118 @@ const backupRender=render
 render=function(){if(view!=='app'){backupShown=null;backupNote=''}backupRender()}
 const backupSettings=renderPage
 renderPage=function(){backupSettings();if(view==='settings')$('.viewpage')?.insertAdjacentHTML('beforeend','<div class="inline">'+btn('App und Sicherung',"go('app')")+'</div>')}
+
+// Mehrere Fenster: Hat ein anderes gespeichert, wird dessen Stand übernommen, bevor dieses schreibt.
+// Verglichen werden drei Stände: der zuletzt gesehene (base), der hiesige (mine) und der gespeicherte (theirs).
+const tabNote='Stand aus dem anderen Fenster übernommen.'
+const tabEq=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b)
+// Listen ohne Kennung (Striche, eigene Aufgaben, Lernspuren): was hier dazukam oder wegfiel, gilt auch dort
+function tabList(base=[],mine=[],theirs=[]){
+ const count=list=>{const m=new Map;for(const x of list){const k=JSON.stringify(x);m.set(k,(m.get(k)??0)+1)}return m}
+ const take=(m,x)=>{const k=JSON.stringify(x),n=m.get(k);if(n)m.set(k,n-1);return !!n}
+ const gone=count(base),here=count(mine),known=count(base)
+ for(const [k,n] of gone)gone.set(k,Math.max(0,n-(here.get(k)??0)))
+ return [...theirs.filter(x=>!take(gone,x)),...mine.filter(x=>!take(known,x))]
+}
+function tabKeys(base={},mine={},theirs={}){
+ const out={}
+ for(const k of new Set([...Object.keys(theirs),...Object.keys(mine)])){
+  const v=tabEq(mine[k],base[k])?theirs[k]:mine[k]
+  if(v!==undefined)out[k]=v
+ }
+ return out
+}
+// Nummer, Lage und leere Verbindungslisten ergeben sich beim Zeichnen oder Schieben: daraus wird keine zweite Fassung
+const tabCore=b=>b&&JSON.stringify(b,(k,v)=>['equationNo10','x','y','fold10'].includes(k)||k==='links10'&&!v?.length?undefined:v)
+// Blöcke nach Kennung; haben beide den Inhalt verschieden geändert, bleiben beide Fassungen
+function tabBlocks(base,mine,theirs){
+ const byId=list=>new Map(list.map(b=>[b.id,b])),old=byId(base),own=byId(mine),there=byId(theirs),out=[]
+ for(const t of theirs){
+  const m=own.get(t.id),o=old.get(t.id)
+  if(!m){if(!o||!tabEq(t,o))out.push(t);continue}
+  const [was,here,now]=[o,m,t].map(tabCore)
+  if(here===was||now===was||here===now||Object.keys({...t,...m}).every(k=>tabEq(m[k],o?.[k])||tabEq(t[k],o?.[k])||tabEq(m[k],t[k])))out.push(tabKeys(o,m,t))
+  else out.push(t,{...clone(m),id:uid(),y:m.y+40})
+ }
+ for(const m of mine)if(!there.has(m.id)&&!(old.has(m.id)&&tabCore(m)===tabCore(old.get(m.id))))out.push(m)
+ return out
+}
+const tabContent=s=>JSON.stringify([s.title,s.blocks,s.ink,s.custom??[],s.records??[],s.progress??{},s.explanations??{},{...s.settings,zoom:0}])
+// Nimmt den gespeicherten Stand auf. Zeichnet und schreibt nichts; true, wenn sich hier etwas geändert hat.
+function tabTake(){
+ let raw;try{raw=localStorage.getItem('termwerk-v1')}catch{return false}
+ if(raw===tabSeen||backupStale())return false
+ let theirs
+ try{ // gleiche Prüfung wie beim Öffnen; ein beschädigter Wert wird nicht übernommen
+  theirs=JSON.parse(raw)
+  const checked=backupSheet(JSON.parse(raw))
+  theirs.settings=checked.settings;theirs.ink??=[];theirs.progress??={}
+ }catch{return false}
+ let base;try{base=JSON.parse(tabSeen)}catch{}
+ if(!wayObj(base)||!Array.isArray(base.blocks))base={blocks:[],settings:state.settings}
+ tabSeen=raw
+ if(tabContent(theirs)===tabContent(base))return false
+ const next=tabKeys(base,state,theirs)
+ next.blocks=tabBlocks(base.blocks,state.blocks,theirs.blocks)
+ next.ink=tabList(base.ink,state.ink,theirs.ink)
+ if(state.custom||theirs.custom)next.custom=tabList(base.custom,state.custom,theirs.custom)
+ if(state.records||theirs.records)next.records=tabList(base.records,state.records,theirs.records).slice(-500)
+ for(const k of ['progress','explanations'])if(state[k]||theirs[k])next[k]=tabKeys(base[k],state[k],theirs[k])
+ next.settings={...tabKeys(base.settings,state.settings,theirs.settings),zoom:state.settings.zoom}
+ // Vorhandene Blöcke bleiben dieselben Objekte: offene Eingaben halten sie fest
+ const have=new Map(state.blocks.map(b=>[b.id,b])),marked=JSON.stringify(have.get(selected?.id))
+ next.blocks=next.blocks.map(b=>{
+  const o=have.get(b.id)
+  if(!o)return b
+  if(!tabEq(o,b)){for(const k of Object.keys(o))delete o[k];Object.assign(o,b)}
+  return o
+ })
+ for(const k of Object.keys(state))if(!(k in next))delete state[k]
+ Object.assign(state,next)
+ undo=[];redo=[];backupBefore=null
+ if(selected&&JSON.stringify(find(selected.id))!==marked)selected=null
+ if(tapSource&&!find(tapSource.id))tapSource=null
+ if(pendingConnect10&&!find(pendingConnect10.id))pendingConnect10=null
+ groupSelection=groupSelection.filter(id=>find(id))
+ if(!find(active))active=state.blocks[0]?.id
+ tabRedraw=true
+ setTimeout(()=>twMsg(tabNote),0)
+ return true
+}
+const tabPointers=new Set
+for(const [type,on] of [['pointerdown',true],['pointerup',false],['pointercancel',false]])
+ window.addEventListener(type,e=>on?tabPointers.add(e.pointerId):tabPointers.delete(e.pointerId),true)
+window.addEventListener('blur',()=>tabPointers.clear())
+// Zug, Eingabe oder offenes Fenster (der Beamer liest nur und zählt nicht)
+const tabBusy=()=>!!(tabPointers.size||drag||drawing||movingConnect10||tapSource||pendingConnect10||
+ document.querySelector('dialog[open]:not(#beam),#pop6,#command10panel')||
+ document.activeElement?.matches?.('textarea,select,input:not([type=checkbox]):not([type=radio])'))
+function tabSync(){
+ clearTimeout(tabTimer)
+ if(backupStale())return
+ let raw;try{raw=localStorage.getItem('termwerk-v1')}catch{return}
+ if(raw===tabSeen&&!tabRedraw)return
+ if(tabBusy()){tabTimer=setTimeout(tabSync,300);return}
+ tabTake()
+ if(!tabRedraw)return
+ tabRedraw=false
+ if(view==='texts')return // die Aufgabe bleibt, wie sie ist; das Blatt wird beim Wechsel gezeichnet
+ const vp=$('.viewport'),left=vp?.scrollLeft,top=vp?.scrollTop
+ tabRedraw='now' // beim Zeichnen schreibt niemand
+ try{render();const now=$('.viewport');if(vp&&now){now.scrollLeft=left;now.scrollTop=top}}finally{tabRedraw=false}
+}
+// Textaufgabe: wurde sie anderswo neu begonnen, folgt die Ansicht
+function tabText(){
+ if(view!=='texts'||!txtCurrent)return false
+ const step=txtEntry(txtCurrent).step
+ if(step>=txtStage)return false
+ txtStage=step;txtTries=0;txtNote='';txtDraw('#txt-h'+step)
+ return true
+}
+const tabCheck=txtCheck
+txtCheck=function(){if(!tabText())tabCheck()}
+const tabReveal=txtReveal
+txtReveal=function(){if(!tabText())tabReveal()}
 
 // Neue Fassung: nur ein Hinweis, geladen wird erst auf Wunsch
 let pwaSigned='' // einmal beim ersten Vergleich, bevor sich an der Seite etwas ändern kann
@@ -4681,8 +4808,8 @@ function pwaNotice(){
 function pwaReload(){
  if(backupStale())return location.reload()
  let kept=!wayMemory&&!txtMemory
- // Hat ein anderer Tab inzwischen gespeichert, bleibt dessen Stand stehen
- if(!pwaForeign)try{localStorage.setItem(backupKey,JSON.stringify(state))}catch{kept=false}
+ tabTake() // was ein anderes Fenster inzwischen gespeichert hat, bleibt erhalten
+ try{const s=JSON.stringify(state);localStorage.setItem(backupKey,s);tabSeen=s}catch{kept=false}
  if(kept||confirm('Deine Arbeit ließ sich nicht speichern und geht beim Neuladen verloren. Trotzdem neu laden?'))location.reload()
 }
 {
@@ -4703,10 +4830,15 @@ function pwaReload(){
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e;pwaShow()})
 window.addEventListener('appinstalled',()=>{pwaPrompt=null;pwaPersist();pwaShow()})
 window.addEventListener('storage',e=>{
- if(e.key===backupKey)pwaForeign=true
+ // kurz warten: die Marke einer geladenen Sicherung kommt nach den Daten und geht vor
+ if(e.key===backupKey){clearTimeout(tabTimer);tabTimer=setTimeout(tabSync,100)}
  if(e.key===backupMarkKey&&e.newValue&&e.newValue!==backupMark)backupHalt()
+ if(e.key===txtKey)tabText()
 })
-window.addEventListener('pageshow',backupStale) // aus dem Zurück-Speicher des Browsers kommt kein Ereignis
+// Hintergrund-Tabs bekommen Ereignisse oft verspätet, eingefrorene Seiten gar keine
+window.addEventListener('pageshow',tabSync)
+window.addEventListener('focus',tabSync)
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tabSync()})
 if(pwaWeb){
  // Erst hier, damit beim Öffnen als Datei nichts nachgeladen wird
  for(const [rel,href] of [['manifest','manifest.webmanifest'],['icon','icons/icon-192.png'],['apple-touch-icon','icons/apple-touch-icon.png']]){const link=document.createElement('link');link.rel=rel;link.href=href;document.head.append(link)}

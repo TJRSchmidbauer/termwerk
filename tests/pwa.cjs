@@ -16,7 +16,7 @@ assert.equal(png('icons/apple-touch-icon.png'),'180x180')
 
 // Service Worker mit nachgebildeter Umgebung
 const handlers={},deleted=[],scope='https://schule.example/mathe/'
-const own='termwerk-/mathe/-v',names=['termwerk-/mathe/-v0','termwerk-/anderswo/-v1','andere-app','termwerk-/mathe/-v1']
+const names=['termwerk-/mathe/-v0','termwerk-/anderswo/-v1','andere-app','termwerk-/mathe/-v1']
 const ctx={URL,Response,Headers,console,location:{origin:'https://schule.example'},
  caches:{keys:async()=>names,delete:async n=>(deleted.push(n),true),open:async()=>({match:async()=>new Response('x'),put:async()=>{}})},
  fetch:async()=>{throw Error('kein Netz')},setTimeout,clearTimeout,
@@ -34,7 +34,7 @@ const install=manifest=>{const put=[];ctx.caches.open=async()=>({match:async()=>
   const res=new Response(body,{headers:{'Content-Type':url.endsWith('.png')?'image/png':'text/plain'}})
   Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});return res}
  let done;handlers.install({waitUntil:p=>done=p});return done.then(()=>put.length,()=>-1)}
-wait.then(async()=>{assert.deepEqual(deleted,['termwerk-/mathe/-v0']);assert(own)
+wait.then(async()=>{assert.deepEqual(deleted,['termwerk-/mathe/-v0'])
  assert.equal(await install('<!DOCTYPE html><title>Anmeldung</title>'),-1,'Anmeldeseite als Text')
  assert.equal(await install('Bitte anmelden'),-1);assert.equal(await install('{"name":"Andere"}'),-1)
  assert.equal(await install(fs.readFileSync('manifest.webmanifest','utf8')),6)

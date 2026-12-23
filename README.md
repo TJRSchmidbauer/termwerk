@@ -34,7 +34,7 @@ Nicht jede beliebige Geste ist mathematisch zulässig. Die App bietet für erkan
 
 ## Teilen
 
-Eigene Aufgaben, Aufgaben aus der Sammlung, Rechenwege, Textaufgaben, Arbeitsblätter und gelöste Wege lassen sich als QR-Code oder Link weitergeben (**Als QR-Code teilen**). Code und Link enthalten die Aufgabe selbst; es wird nichts hochgeladen. Zum Öffnen den Code mit der Kamera-App scannen oder den Link unter **Lernen → Unterricht → Aufgabe öffnen** einfügen. Auf das Blatt kommt nur, was man antippt.
+Eigene Aufgaben, Aufgaben aus der Sammlung, Rechenwege, Textaufgaben, Arbeitsblätter und gelöste Wege lassen sich als QR-Code oder Link weitergeben (**Als QR-Code teilen**). Bei eigenen Aufgaben und gelösten Wegen enthalten Code und Link die Aufgabe selbst. Bei Aufgaben aus der Sammlung, Rechenwegen und Textaufgaben (auch in Arbeitsblättern) verweisen sie auf Aufgaben, die in Termwerk enthalten sind. Es wird nichts hochgeladen. Links aus der lokal geöffneten `index.html` zeigen auf die öffentliche Website <https://tjrschmidbauer.github.io/Termwerkstatt/>. Zum Öffnen den Code mit der Kamera-App scannen oder den Link unter **Lernen → Unterricht → Aufgabe öffnen** einfügen. Auf das Blatt kommt nur, was man antippt.
 
 ## Beamer
 
@@ -51,7 +51,7 @@ Von einer https-Adresse geöffnet, lässt sich Termwerk als App einrichten und s
 - **iPad und iPhone:** in Safari auf **Teilen → Zum Home-Bildschirm** tippen.
 - **Android, Chromebook, Rechner:** **Datei → Hilfe → App und Sicherung → Installieren**, wenn der Browser es anbietet, sonst über das Browsermenü.
 
-Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Wer schon in Safari gearbeitet hat, speichert dort zuerst eine Sicherung und lädt sie in der App. Gibt es eine neue Fassung, erscheint ein Hinweis; neu geladen wird erst auf Antippen.
+Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Wer schon in Safari gearbeitet hat, speichert dort zuerst eine Sicherung und lädt sie in der App. Für den Umzug aufs iPad dabei **Alles ersetzen** wählen; solange dort noch das unveränderte Startblatt liegt, ist dieser Knopf hervorgehoben. Gibt es eine neue Fassung, erscheint ein Hinweis; neu geladen wird erst auf Antippen.
 
 ## Sicherung
 
@@ -59,6 +59,8 @@ Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Wer schon i
 
 - **Fortschritt ergänzen:** Das Blatt bleibt. Je Aufgabe zählt der weitere Stand: Ist eine Aufgabe in der Datei weiter, gilt der Stand aus der Datei. Eigene Lösungswege bleiben dabei erhalten, solange Platz ist (zwei je Aufgabe). Eigene Aufgaben kommen ohne Doppelte dazu.
 - **Alles ersetzen:** Nach einer Rückfrage ist alles wie in der Datei.
+
+Ist Termwerk in mehreren Fenstern offen, übernimmt jedes den Stand der anderen, bevor es selbst speichert; der Rückgängig-Verlauf beginnt dann neu.
 
 Beides lässt sich mit **Rückgängig machen** zurücknehmen, bis die Seite neu geladen oder die nächste Datei geladen wird. Andere offene Fenster speichern nach dem Laden nichts mehr und bitten darum, neu zu laden.
 
@@ -93,7 +95,7 @@ Die Aufgaben orientieren sich an [LehrplanPLUS Bayern](https://www.lehrplanplus.
 
 Die Anwendung steckt vollständig in einer HTML-Datei (HTML, CSS, JavaScript); Manifest, Icons und der Service Worker `sw.js` kommen nur für Installation und Betrieb ohne Netz dazu und übertragen nichts an Dritte. Die mathematische Verarbeitung und die Handschrifterkennung erfolgen lokal im Browser. Schriften sind eingebettet; die Content Security Policy unterbindet externe Verbindungen der App (`connect-src 'none'`). Es sind keine Konten, Analyse- oder Trackingdienste eingebunden. Bei Bereitstellung im Internet gelten zusätzlich die Datenschutzbedingungen des jeweiligen Webhosters.
 
-Arbeitsstände und Lernspuren werden im lokalen Browserspeicher gespeichert. Sie sind nicht geräteübergreifend synchronisiert und können beim Löschen von Browserdaten verloren gehen. Deshalb wichtige Arbeiten sichern. Es wird nichts übertragen: Der Speicher liegt auf dem Gerät, die Sicherungsdatei bleibt bei der Person, die sie erstellt. Sicherungen und Exporte enthalten eigene Eingaben und Lernspuren; beim Weitergeben entsprechend sorgfältig umgehen. Geteilte Links und QR-Codes enthalten die Aufgabe selbst.
+Arbeitsstände und Lernspuren werden im lokalen Browserspeicher gespeichert. Sie sind nicht geräteübergreifend synchronisiert und können beim Löschen von Browserdaten verloren gehen. Deshalb wichtige Arbeiten sichern. Es wird nichts übertragen: Der Speicher liegt auf dem Gerät, die Sicherungsdatei bleibt bei der Person, die sie erstellt. Sicherungen und Exporte enthalten eigene Eingaben und Lernspuren; beim Weitergeben entsprechend sorgfältig umgehen. Geteilte Links und QR-Codes enthalten eigene Aufgaben und Wege selbst; bei Sammlung, Rechenwegen und Textaufgaben verweisen sie auf die in Termwerk enthaltenen Aufgaben.
 
 ## Entwicklungsstand und bekannte Schwächen
 

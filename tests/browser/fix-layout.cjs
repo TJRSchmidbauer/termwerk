@@ -154,6 +154,25 @@ checks.ansicht=async browser=>{
  await page.done()
 }
 
+// 6
+checks.formeln=async browser=>{
+ for(const width of [320,1280]){
+  const page=await open(browser,width,800)
+  await page.evaluate(()=>go('formulas'))
+  for(const name of ['Mitternachtsformel','p-q-Formel']){
+   const card=page.locator('#formgrid article').filter({hasText:name}),shown=card.locator('.formulaPreview')
+   assert.ok(!/sqrt|\^|\//.test(await shown.textContent()),name+': '+await shown.textContent())
+   assert.equal(await shown.locator('.frac').count()>0&&await shown.locator('.rad').count(),1,name)
+   assert.ok((await shown.textContent()).includes('±'))
+   assert.ok(await shown.evaluate(e=>e.scrollWidth<=e.clientWidth||getComputedStyle(e).overflowX!=='visible'),name+' passt')
+   if(process.env.SHOTS)await card.screenshot({path:path.join(process.env.SHOTS,name+'-'+width+'.png')})
+  }
+  await page.locator('#formgrid article').filter({hasText:'p-q-Formel'}).getByRole('button',{name:'Auf Blatt'}).click()
+  assert.equal(await page.locator('.block textarea').last().inputValue(),'p-q-Formel\nx = −p/2 ± √((p/2)² − q)')
+  await page.done()
+ }
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

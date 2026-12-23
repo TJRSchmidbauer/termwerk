@@ -398,8 +398,8 @@ function renderPage(){let r=$('#root'),html='<section class="viewpage">';if(view
 function setting(k,label,desc){return '<div class="settingsrow"><label>'+label+'<small>'+desc+'</small></label><input type="checkbox" aria-label="'+label+'" '+(state.settings[k]?'checked':'')+' onchange="state.settings.'+k+'=this.checked;save()"></div>'}
 function grade(l){return l[3]==='Potenzen'?'9–10':l[3]==='Punkt vor Strich'?'5–6':'7–8'}
 function filterTasks(){let q=$('#tasksearch').value.toLowerCase(),t=$('#tasktopic').value,g=$('#taskgrade').value;let cards=lessons.map((l,i)=>({l,i})).filter(({l})=>(!q||l.join(' ').toLowerCase().includes(q))&&(!t||l[3]===t)&&(!g||grade(l)===g)).map(({l,i})=>cardLesson(l,i));$('#taskgrid').innerHTML=cards.join('')||'<p>Keine passende Aufgabe.</p>'}
-function filterFormulas(){let q=$('#formsearch').value.toLowerCase(),t=$('#formtopic').value;$('#formgrid').innerHTML=formulas.map((f,i)=>({f,i})).filter(({f})=>(!q||f.join(' ').toLowerCase().includes(q))&&(!t||t===f[0])).map(({f,i})=>{let m;try{m=formula(parse(f[2]))}catch{m='<strong>'+esc(f[2])+'</strong>'}return '<article class="tile"><span class="pill">'+f[0]+'</span><h3>'+esc(f[1])+'</h3><div class="formulaPreview">'+m+'</div><p>'+esc(i===5?'a ≠ 0, Diskriminante ≥ 0 (reell)':i===6?'Normierte quadratische Gleichung; Radikand ≥ 0':i===13?'cos(x) ≠ 0':'Im jeweils passenden Definitionsbereich.')+'</p>'+btn('Auf Blatt',"insertFormula("+i+")")+'</article>'}).join('')||'<p>Keine passende Formel.</p>'}
-function insertFormula(i){let f=formulas[i];view='board';render();let b;try{b=mathblock(f[2],placement().x,placement().y)}catch{b={id:uid(),kind:'note',...placement(),text:f[1]+'\n'+f[2]}}checkpoint();state.blocks.push(b);active=b.id;render();save()}
+function filterFormulas(){let q=$('#formsearch').value.toLowerCase(),t=$('#formtopic').value;$('#formgrid').innerHTML=formulas.map((f,i)=>({f,i})).filter(({f})=>(!q||f.join(' ').toLowerCase().includes(q))&&(!t||t===f[0])).map(({f,i})=>{let m;try{m=formula(parse(f[2]))}catch{m=pmFormula(f[1])??'<strong>'+esc(f[2])+'</strong>'}return '<article class="tile"><span class="pill">'+f[0]+'</span><h3>'+esc(f[1])+'</h3><div class="formulaPreview">'+m+'</div><p>'+esc(i===5?'a ≠ 0, Diskriminante ≥ 0 (reell)':i===6?'Normierte quadratische Gleichung; Radikand ≥ 0':i===13?'cos(x) ≠ 0':'Im jeweils passenden Definitionsbereich.')+'</p>'+btn('Auf Blatt',"insertFormula("+i+")")+'</article>'}).join('')||'<p>Keine passende Formel.</p>'}
+function insertFormula(i){let f=formulas[i];view='board';render();let b;try{b=mathblock(f[2],placement().x,placement().y)}catch{b={id:uid(),kind:'note',...placement(),text:f[1]+'\n'+(pmText[f[1]]??f[2])}}checkpoint();state.blocks.push(b);active=b.id;render();save()}
 function showHelp(){openModal('So funktioniert Termwerk','Rechnen durch Antippen und Verschieben.','<ol><li><b>Term eingeben:</b> Plus oder Doppelklick auf freie Fläche.</li><li><b>Berechnen:</b> Rechenzeichen antippen; einzelne Teile auswählen.</li><li><b>Umformen:</b> Termteile auf andere Terme oder die Gegenseite ziehen. Alternativ die Aktionen rechts nutzen.</li><li><b>Größere Einheit:</b> Über den Auswahlknopf in der Seitenleiste eine Ebene höher gehen.</li><li><b>Rechenweg:</b> Jede neue Zeile bleibt erhalten. Über das Menü rechts kannst du ab einer früheren Zeile weiterrechnen.</li><li><b>Speichern:</b> Das Blatt wird lokal gespeichert; Export ermöglicht Sicherung und Austausch.</li></ol><p>Termwerk prüft ausgewählte Algebra-Regeln konservativ. Nicht unterstützte Umformungen werden abgelehnt.</p>',null)}
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('#modal').open)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?restore(redo,undo):restore(undo,redo)}if(e.key==='Escape'){selected=null;tapSource=null;renderPanel()}});
 
@@ -5377,6 +5377,16 @@ function kbArrive(had){
 {const css=document.createElement('style');css.textContent='.sronly{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}';document.head.append(css)}
 const kbPageRender=render
 render=function(){const had=document.activeElement?.matches?.('#root h1');kbPageRender();kbArrive(had)}
+// parse kennt ± nur als Vorzeichen; diese beiden Formeln sind deshalb von Hand gesetzt.
+{const css=document.createElement('style');css.textContent='.formulaPreview:has(>.pm){overflow-x:auto}.formulaPreview>.formula.pm{flex-wrap:nowrap;width:max-content;min-width:100%;gap:5px;font-size:18px}@media(max-width:380px){.formulaPreview>.formula.pm{gap:3px;font-size:17px}.formula.pm .node,.formula.pm .op{padding:0;margin:0}}';document.head.append(css)}
+var pmText={'Mitternachtsformel':'x = (−b ± √(b² − 4ac)) / (2a)','p-q-Formel':'x = −p/2 ± √((p/2)² − q)'}
+function pmFormula(name){
+ if(!Object.hasOwn(pmText,name))return null
+ const m=s=>mathHTML(parse(s).l,'',0,false),op=s=>'<span class="op">'+s+'</span>'
+ const right=name==='p-q-Formel'?op('−')+m('p/2')+op('±')+m('sqrt((p/2)^2-q)')
+  :'<span class="frac"><span>'+m('-b')+op('±')+m('sqrt(b^2-4ac)')+'</span><span class="fractionline op"></span><span>'+m('2a')+'</span></span>'
+ return '<div class="formula pm">'+m('x')+'<span class="relation">=</span>'+right+'</div>'
+}
 render();save();
 </script><style id="identity11">
 @media screen{

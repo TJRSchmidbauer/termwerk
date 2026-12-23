@@ -59,4 +59,13 @@ refused('3x=12','lb','Faktor')
 applied('(2x+3)/(x-1)=4','lb','= 4·(x - 1)');applied('1/(x+1)=2','lb','= 2·(x + 1)')
 applied('3x=12','la','= 12/3');applied('3(x+2)=12','la','= 12/3');applied('x/2=5','lb','= 5·2');applied('2x+3=11','lb','= 11 - 3')
 
+// 7: Hochzahl auch bei kleiner Schrift (x etwa 17 bis 50 px hoch)
+const box=(t,x,y,w,h)=>t.map(l=>stroke(...l.map(([a,b])=>[x+a/10*w,y+b/14*h])))
+const ex=P('0,0 9,10','9,0 0,10'),power=(h,dy)=>[...box(ex,20,60,h*.8,h*14/10),...box(two,20+h*.8+6,60-dy,h*.45,h*.7)]
+for(const h of [17,21,25,29,36,50])assert.equal(row(...power(h,h*.5)),'x^2','x² Höhe '+h)
+// gleiche Grundlinie bleibt ohne Hochzeichen
+for(const h of [21,36,50])assert(!row(...power(h,-h*.6)).includes('^'),'kein Hochzeichen '+h)
+// eine hohe Klammer macht das folgende Zeichen nicht zur Hochzahl
+assert(!row(...box([arc(10,7,6,8,120,240)],10,20,30,34),...box(ex,32,22,18,18)).includes('^'),'(x')
+
 console.log('fix-gesten: alle Prüfungen bestanden')

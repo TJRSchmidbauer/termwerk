@@ -51,4 +51,11 @@ across('0,05/(x-0,025)',[0.025]);across('abs(x-0,025)/(x-0,025)',[0.025])
 // flache und stetige Verläufe bleiben durchgezogen
 for(const expr of ['x','x^2/4','abs(x)','sin(3x)','3x'])for(const [draw,s] of [[graph,20],[probe,26]])assert(draw(expr).some(([x0,,x1])=>x0<200.5&&x1>=200.5||x0<=199.5&&x1>199.5),expr)
 
+// 5: hebbare Definitionslücken als offener Kreis
+const holes=(expr,draw)=>{calls=[];if(draw==='graph')t(`drawGraph(canvas,{expr:${JSON.stringify(expr)}})`);else t(`paintProbe(canvas,parse(${JSON.stringify(expr)}),-3)`);return calls.filter(c=>c[0]==='arc'&&c[3]===4).map(c=>[c[1],c[2]])}
+for(const [draw,s] of [['graph',20],['probe',26]])for(const [expr,points] of [['(x^2-1)/(x-1)',[[1,2]]],['(x-2)/(x-2)',[[2,1]]],['(3x-1)(x+1)/(3x-1)',[[1/3,4/3]]],['(x^2-4)/((x-2)(x+2))',[[2,1],[-2,1]]],['1/(x-1)',[]],['1/(x-1)^2',[]],['0,05/(x-0,025)',[]],['abs(x-1)/(x-1)',[]],['x/(x-x)',[]],['(x-20)/(x-20)',[]],['x+1',[]]]){
+ const got=holes(expr,draw).sort((a,b)=>a[0]-b[0]),want=points.map(([x,y])=>[200+x*s,H/2-y*s]).sort((a,b)=>a[0]-b[0])
+ assert.equal(got.length,want.length,draw+' '+expr);got.forEach((p,i)=>assert(Math.abs(p[0]-want[i][0])<0.01&&Math.abs(p[1]-want[i][1])<0.01,draw+' '+expr+' '+p))
+}
+
 console.log('fix-mathe: ok')

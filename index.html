@@ -1676,9 +1676,10 @@ function prepare9(d){
  }else if(d.op||d.held)d.signed9=1
 }
 function part9(d){
- let a=get(last(find(d.id)).e,d.path)
+ let e=last(find(d.id)).e,a=get(e,d.path)
  if(d.signed9===-1)return neg(a)
- if(!d.signed9&&is(a,'n')&&a.n<0)return N(-a.n,a.d)
+ // Nur beim ganzen Summanden steckt das Minus schon in der Rechenart; ein Faktor behält sein Vorzeichen.
+ if(!d.signed9&&is(a,'n')&&a.n<0&&wholeTermsWithPaths(e[d.path[0]],d.path[0]).some(t=>t.p===d.path))return N(-a.n,a.d)
  return a
 }
 function cmd9(op,a){

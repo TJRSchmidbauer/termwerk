@@ -1,0 +1,21 @@
+// Direkte Manipulation und Handschrift ohne Browser: node tests/fix-gesten.cjs
+const fs=require('fs'),vm=require('vm'),assert=require('assert');const h=fs.readFileSync('index.html','utf8');const script=h.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/render\(\);save\(\);\s*$/,'')
+const elements={};const fake=sel=>elements[sel]??={remove(){},options:[],dataset:{},addEventListener(){},innerHTML:'',value:'',textContent:'',style:{},classList:{add(){},remove(){},toggle(){}},querySelector(){return fake('child')},closest(){return fake('card')},insertBefore(){},setAttribute(){},focus(){},insertAdjacentHTML(){},querySelectorAll:()=>[],append(){},scrollIntoView(){},getContext(){return new Proxy({},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)})}}
+const store={}
+const ctx={innerWidth:1000,window:{addEventListener(){}},console,btoa,atob,TextEncoder,TextDecoder,localStorage:{getItem:k=>store[k]??null,setItem(k,v){store[k]=String(v)}},document:{head:{append(){}},querySelector:fake,querySelectorAll:()=>[],addEventListener(){},body:fake('body'),createElement:()=>fake('new')},setTimeout:()=>0,clearTimeout(){}};vm.createContext(ctx);vm.runInContext(script,ctx)
+const run=s=>vm.runInContext(s,ctx),q=JSON.stringify
+
+// Term an Pfad p auf die andere Seite ziehen; Ergebnis: neue Zeile oder Fehlertext
+run(`function dropRel(src,p){const b=mathblock(src,0,0);state.blocks=[b];active=b.id;try{tryDrop({id:b.id,path:p},{id:b.id,rel:true})}catch(x){return '!'+x.message}return b.steps.length>1?estr(last(b).e):''}`)
+const drop=(src,p)=>run(`dropRel(${q(src)},${q(p)})`)
+const applied=(src,p,want)=>{const got=drop(src,p);assert(got.includes(want),src+' '+p+': '+got+' (erwartet '+want+')')}
+const refused=(src,p,want)=>{const got=drop(src,p);assert(got.startsWith('!')&&got.includes(want),src+' '+p+': '+got+' (erwartet Hinweis '+want+')')}
+
+// 1: negative Zahl an der Ziffer greifen behält das Vorzeichen
+applied('x-(-3)=7','lba','+ (-3) = 7 + (-3)')
+applied('-3x=12','la','= 12/(-3)')
+applied('x/(-3)=4','lba','= 4·(-3)')
+applied('x*(-2)=8','lba','= 8/(-2)')
+applied('x+-3=5','lb','= 5 + 3')
+
+console.log('fix-gesten: alle Prüfungen bestanden')

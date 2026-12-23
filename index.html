@@ -922,14 +922,14 @@ function bankCard(item) {
     <h3>${esc(title)}</h3>
     <p>${esc(prompt)}</p>
     ${display?'<div class="bank-expression">'+display+'</div>':''}
-    <details><summary>Hinweis 1</summary><p>${esc(hints[0])}</p>
+    <details${bankMisses.get(id)>=2?' open':''}><summary>Hinweis 1</summary><p>${esc(hints[0])}</p>
       <details><summary>Hinweis 2</summary><p>${esc(hints[1])}</p></details>
     </details>
     ${check?`<form class="bank-check" onsubmit="bankCheck(${id});return false">
       <label for="bank-answer-${id}">${inputLabel}</label>
       <div><input required id="bank-answer-${id}" spellcheck="false" autocomplete="off" maxlength="160"><button type="submit">Prüfen</button></div>
       <div class="bank-response" id="bank-feedback-${id}" aria-live="polite"></div></form>
-    <div class="bank-next" id="bank-next-${id}" aria-live="polite"></div>`:''}
+    <div class="bank-next" id="bank-next-${id}" aria-live="polite">${bankNext(item)}</div>`:''}
     <details><summary>${check?'Lösungsweg':'Musterlösung zum Abgleichen'}</summary>
       <ol>${steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol>
     </details>
@@ -4951,19 +4951,23 @@ function bankPick(item,level){
 function bankStepButton(word,target){
  return target?'<button type="button" aria-label="'+word+' Stufe '+target.afb+' von 3" onclick="bankOpen('+target.id+',this)">'+word+' '+bankStars(target.afb)+'</button>':''
 }
-function bankAfter(id,correct,input){
- const item=bankItems[id],card=input.closest('.bank-task'),next=card.querySelector('.bank-next')
- if(correct){
-  bankSolved.add(id);bankMisses.delete(id)
-  const higher=bankLevels(item.topic).find(n=>n>item.afb)
-  next.innerHTML=bankStepButton(higher?'Schwerer:':'Noch eine',bankPick(item,higher??item.afb))
-  return
+// Knopf nach dem letzten Versuch; auch beim Neuzeichnen der Karte (Fehlversuche gehen vor)
+function bankNext(item){
+ const misses=bankMisses.get(item.id)
+ if(misses){
+  const lower=misses>1&&bankLevels(item.topic).filter(n=>n<item.afb).pop()
+  return lower?bankStepButton('Leichter:',bankPick(item,lower)):''
  }
- const misses=(bankMisses.get(id)??0)+1;bankMisses.set(id,misses)
- if(misses<2){next.innerHTML='';return}
- card.querySelector('details').open=true // Hinweis 1
- const lower=bankLevels(item.topic).filter(n=>n<item.afb).pop()
- next.innerHTML=lower?bankStepButton('Leichter:',bankPick(item,lower)):''
+ if(!bankSolved.has(item.id))return ''
+ const higher=bankLevels(item.topic).find(n=>n>item.afb)
+ return bankStepButton(higher?'Schwerer:':'Noch eine',bankPick(item,higher??item.afb))
+}
+function bankAfter(id,correct,input){
+ const card=input.closest('.bank-task')
+ if(correct){bankSolved.add(id);bankMisses.delete(id)}
+ else bankMisses.set(id,(bankMisses.get(id)??0)+1)
+ if(bankMisses.get(id)>=2)card.querySelector('details').open=true // Hinweis 1
+ card.querySelector('.bank-next').innerHTML=bankNext(bankItems[id])
 }
 // Die neue Aufgabe steht hinter der alten; Filter, Arbeitsblatt und Antworten bleiben stehen.
 function bankOpen(id,button){

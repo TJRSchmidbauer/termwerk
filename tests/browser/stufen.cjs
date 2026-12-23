@@ -49,6 +49,18 @@ async function walk(browser,size){
  await answer(middle,'998');assert.equal(await hint.getAttribute('open'),'')
  assert.equal(await step(middle).textContent(),'Leichter: ★')
  await fits('Leichter');await shot('leichter')
+ // Filterwechsel zeichnet neu: Hinweis 1, „Leichter“ und „Schwerer“ bleiben
+ const redraw=async()=>{await page.locator('#bank-level').selectOption('');await page.locator('#bank-level').selectOption('1');await page.locator('#bank-level').selectOption('')}
+ await redraw()
+ assert.equal(await hint.getAttribute('open'),'','Hinweis 1 nach Filterwechsel')
+ assert.equal(await step(middle).textContent(),'Leichter: ★','Leichter nach Filterwechsel')
+ assert.equal(await step(easy).textContent(),'Schwerer: ★★','Schwerer nach Filterwechsel')
+ // nach richtig und wieder einmal falsch bleibt auch nach dem Neuzeichnen kein Knopf
+ await answer(easy,'999');await redraw();assert.equal(await step(easy).count(),0)
+ assert.equal(await card(easy).locator('details').first().getAttribute('open'),null)
+ await answer(easy,await right(easy))
+ await page.locator('#bank-level').selectOption('')
+
  await tap(step(middle))
  const back=await page.evaluate(()=>+document.activeElement.dataset.bank)
  assert.deepEqual(await level(back),['eq',1]);assert.notEqual(back,easy)

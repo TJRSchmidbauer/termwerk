@@ -3659,7 +3659,6 @@ function beamOpen(ids){
  d.onclose=session.end
  d.onkeydown=beamKey
  d.onclick=beamClick
- d.onscroll=beamMore
  document.body.append(d);d.showModal()
  window.addEventListener('resize',beamResize)
  const sheet=ids?.length?beamSources().sheet:[]
@@ -3719,14 +3718,14 @@ function beamShow(){
  Object.assign(beam,{ways,start,from:start?1:0,shown:ways.map(()=>1),marks:ways.map(()=>new Set()),startMarked:false,reasons:false,item:beamItem(ways)})
  d.className='';d.style.setProperty('--cols',ways.length)
  const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled!==false
- d.innerHTML='<div class="beam-top">'+beamButton('all','Alles zeigen')+beamButton('none','Alles verdecken')+beamButton('why','Begründungen',' aria-pressed="false"')+
+ d.innerHTML=beamMoreMark('up',' beam-page')+'<div class="beam-scroll"><div class="beam-top">'+beamButton('all','Alles zeigen')+beamButton('none','Alles verdecken')+beamButton('why','Begründungen',' aria-pressed="false"')+
   (beam.item?beamButton('qr','QR-Code'):'')+(canFill?beamButton('full','Vollbild'):'')+beamButton('choose','Auswahl')+beamButton('close','Schließen')+'</div>'+
   '<div class="beam-nav">'+beamButton('back','Zurück')+beamButton('forward','Weiter')+'</div>'+
   '<div class="beam-stage" tabindex="-1">'+(start?'<div class="beam-common">'+beamLine(beamRow(start.e),'start',false)+'</div>':'')+
   '<div class="beam-cols">'+ways.map((w,i)=>'<section class="beam-col" aria-label="'+esc(beamName(i))+'"><input type="text" class="beam-label" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Bezeichnung von Spalte '+(i+1)+'" value="'+esc(beamName(i))+'">'+
-   '<div class="beam-view"><div class="beam-lines"></div>'+beamMoreMarks('')+'</div>'+beamButton('next','Nächste Zeile',' data-col="'+i+'"')+'</section>').join('')+'</div></div>'+
-  beamMoreMarks(' beam-page')+'<p class="beam-said" aria-live="polite"></p>'
- beamLists().forEach(list=>list.onscroll=beamMore)
+   '<div class="beam-view">'+beamMoreMark('up')+'<div class="beam-lines"></div>'+beamMoreMark('down')+'</div>'+beamButton('next','Nächste Zeile',' data-col="'+i+'"')+'</section>').join('')+'</div></div>'+
+  '</div>'+beamMoreMark('down',' beam-page')+'<p class="beam-said" aria-live="polite"></p>'
+ for(const box of [...beamLists(),beamFind('.beam-scroll')])box.onscroll=beamMore
  d.querySelectorAll('.beam-label').forEach((field,i)=>{
   field.oninput=()=>{beam.labels[beam.ways[i].key]=field.value;field.parentElement.setAttribute('aria-label',beamName(i))}
   field.onchange=()=>{field.value=beamName(i)}
@@ -3735,20 +3734,23 @@ function beamShow(){
  beamFit()
  beamFind('.beam-stage').focus()
 }
-// Zeigt, dass oberhalb oder unterhalb noch etwas steht
-const beamMoreMarks=more=>['up','down'].map(dir=>'<span class="beam-more'+more+'" data-dir="'+dir+'" aria-hidden="true" hidden>'+(dir==='up'?'▲':'▼')+' mehr</span>').join('')
+// Zeigt, dass oberhalb oder unterhalb noch etwas steht: eigene Streifen neben dem Scrollbereich
+const beamMoreMark=(dir,more='')=>'<span class="beam-more'+more+'" data-dir="'+dir+'" aria-hidden="true">'+(dir==='up'?'▲':'▼')+' mehr</span>'
 function beamMore(){
  if(!beam?.ways)return
- const d=beam.d
- const mark=(box,el,scrolls=true)=>{
-  const up=box.querySelector(':scope>[data-dir=up]'),down=box.querySelector(':scope>[data-dir=down]')
-  up.hidden=!scrolls||el.scrollTop<=2;down.hidden=!scrolls||el.scrollHeight-el.clientHeight-el.scrollTop<=2
-  return up
+ const mark=(holder,box)=>{
+  holder.querySelector(':scope>[data-dir=up]').classList.toggle('on',box.scrollTop>2)
+  holder.querySelector(':scope>[data-dir=down]').classList.toggle('on',box.scrollHeight-box.clientHeight-box.scrollTop>2)
  }
  for(const list of beamLists())mark(list.parentElement,list)
- // untereinander scrollt der ganze Dialog; die obere Marke sitzt unter Zurück und Weiter
- const up=mark(d,d,getComputedStyle(d).overflowY!=='hidden')
- up.style.top=Math.max(0,beamFind('.beam-nav').getBoundingClientRect().bottom)+'px'
+ mark(beam.d,beamFind('.beam-scroll')) // untereinander scrollt alles zusammen
+}
+// Platz für die Streifen nur, wo mit allen Zeilen etwas verborgen ist. Er bleibt dann beim Scrollen
+// und Aufdecken gleich. Die Schrift wird vorher gewählt, sie hängt also nicht von den Streifen ab.
+function beamRoom(){
+ const overflows=box=>box.scrollHeight>box.clientHeight+1
+ for(const list of beamLists())list.parentElement.classList.toggle('beam-scrolls',overflows(list))
+ beam.d.classList.toggle('beam-scrolls',overflows(beamFind('.beam-scroll')))
 }
 const beamName=i=>beam.labels[beam.ways[i].key]?.trim()||'Weg '+'ABCD'[i]
 function beamPaint(){
@@ -3781,9 +3783,11 @@ function beamFit(){
   while(low<high){const mid=Math.ceil((low+high)/2);if(fits(mid))low=mid;else high=mid-1}
   return fits(low)
  }
- d.classList.remove('beam-wrap')
+ d.classList.remove('beam-wrap','beam-scrolls')
+ for(const list of lists)list.parentElement.classList.remove('beam-scrolls')
  // erst dann umbrechen; untereinander bleibt es dann beim Mindestmaß, sonst zerfallen die Zeilen
  if(!search()){d.classList.add('beam-wrap');if(flow||!search())fits(24)}
+ beamRoom()
  beamPaint()
 }
 const beamResize=()=>{if(beam?.ways)beamFit()}
@@ -3802,7 +3806,8 @@ function beamReveal(columns){
  const rows=columns.map(i=>[...beamLists()[i].querySelectorAll('.beam-line')].at(-1)).filter(Boolean)
  const flow=matchMedia('(max-width:699px),(max-height:500px)').matches
  const top=flow?beamFind('.beam-nav').getBoundingClientRect().bottom:0
- const seen=row=>{const r=row.getBoundingClientRect();return r.top>=top&&r.bottom<=innerHeight}
+ const bottom=flow?beamFind('.beam-scroll').getBoundingClientRect().bottom:innerHeight
+ const seen=row=>{const r=row.getBoundingClientRect();return r.top>=top&&r.bottom<=bottom}
  if(flow&&rows.some(seen))return
  for(const row of flow?rows.slice(0,1):rows)row.scrollIntoView({block:'nearest'})
 }
@@ -3841,7 +3846,7 @@ function beamKey(e){
  // Auf einem Knopf drückt die Leertaste den Knopf
  if(e.key===' '&&e.target.closest('button'))return
  // Hoch und Runter gehören dem Scrollen, wenn es etwas zu scrollen gibt
- const scrolls=[beam.d,...beam.d.querySelectorAll('.beam-lines')].some(x=>x.scrollHeight>x.clientHeight+1)
+ const scrolls=[beamFind('.beam-scroll'),...beamLists()].some(x=>x.scrollHeight>x.clientHeight+1)
  const by={' ':1,ArrowRight:1,ArrowLeft:-1,...(!scrolls&&{ArrowDown:1,ArrowUp:-1})}[e.key]
  if(!by)return
  e.preventDefault();beamStep(by)
@@ -4763,12 +4768,10 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 #beam .beam-label{font-size:clamp(20px,calc(var(--beam)*.7),34px);font-weight:700;text-align:center;padding:4px;min-height:44px;flex:none}
 .beam-view{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .beam-lines{flex:1;min-height:0;overflow:auto}
-.beam-more{position:absolute;left:50%;transform:translateX(-50%);z-index:2;padding:0 14px;border-radius:999px;background:#302b28;color:#fff8ee;font-size:18px;line-height:1.5;white-space:nowrap;pointer-events:none}
-.beam-more[data-dir=up]{top:0}
-.beam-more[data-dir=down]{bottom:0}
-.beam-page{position:fixed}
-.beam-page[data-dir=down]{bottom:calc(6px + env(safe-area-inset-bottom))}
-#beam .beam-line{scroll-margin:32px 0}
+.beam-scroll{display:contents}
+.beam-more{display:none;flex:none;visibility:hidden;height:26px;line-height:26px;text-align:center;font-size:17px;font-weight:650;color:#86401f;background:#f3e9dd;border-radius:6px;white-space:nowrap}
+.beam-view.beam-scrolls>.beam-more,#beam.beam-scrolls>.beam-page{display:block}
+.beam-scrolls>.beam-more.on{visibility:visible}
 #beam .beam-line{display:block;width:100%;padding:0 4px;border:3px solid transparent;border-radius:10px;background:none;box-shadow:none;color:var(--ink);text-align:left}
 #beam .beam-common .beam-line{padding:0 16px}
 #beam .beam-line :is(.formula,.side){min-height:0;line-height:1.25}
@@ -4788,12 +4791,14 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .beam-col [aria-disabled=true]{color:var(--muted);cursor:default}
 .beam-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 @media (max-width:699px),(max-height:500px){
-#beam[open]{display:block;overflow:auto}
+#beam[open]{display:flex;flex-direction:column;overflow:hidden}
+.beam-scroll{display:block;flex:1;min-height:0;overflow:auto}
+.beam-page{margin:0 8px;border-radius:0}
 .beam-stage{overflow:visible}
 .beam-cols{grid-template-rows:none}
 .beam-view{flex:none}
 .beam-lines{flex:none;overflow:auto hidden}
-#beam .beam-line{scroll-margin:100px 0 32px}
+#beam .beam-line{scroll-margin-top:100px}
 .beam-nav{position:sticky;top:0;z-index:1;background:#fffcf8}
 .beam-nav button{flex:1}
 }

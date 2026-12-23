@@ -31,11 +31,11 @@ async function session(browser,size){
  s.font=()=>page.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#beam .beam-line .formula')).fontSize))
  // kein waagrechtes Scrollen, Knöpfe ab 44 px
  s.fits=async what=>{
-  const bad=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#beam,#beam .beam-stage,#beam .beam-lines')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+e.scrollWidth+'>'+e.clientWidth)
+  const bad=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#beam,#beam .beam-scroll,#beam .beam-stage,#beam .beam-lines')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+e.scrollWidth+'>'+e.clientWidth)
    .concat([...document.querySelectorAll('#beam button')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<43.5).map(e=>'klein: '+e.textContent)))
   assert.deepEqual(bad,[],size.width+' '+what)
  }
- s.noScroll=async what=>assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#beam,#beam .beam-stage,#beam .beam-lines')].filter(e=>e.scrollHeight>e.clientHeight+1).map(e=>e.className+' '+e.scrollHeight+'>'+e.clientHeight)),[],size.width+'x'+size.height+' '+what+' '+await s.font())
+ s.noScroll=async what=>assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#beam,#beam .beam-scroll,#beam .beam-stage,#beam .beam-lines')].filter(e=>getComputedStyle(e).display!=='contents').filter(e=>e.scrollHeight>e.clientHeight+1).map(e=>e.className+' '+e.scrollHeight+'>'+e.clientHeight)),[],size.width+'x'+size.height+' '+what+' '+await s.font())
  // Regel: entweder passt alles ohne Scrollen, oder die Schrift steht beim Mindestmaß
  s.rule=async what=>{const px=await s.font();if(px>24&&size.width>=700)await s.noScroll(what);return px}
  s.pick=async n=>{const boxes=s.beam.getByRole('checkbox');for(let i=0;i<n;i++)await tap(boxes.nth(i));await s.in('Anzeigen')}
@@ -110,18 +110,40 @@ async function show(browser,size){
  await s.fits('4 Wege');await s.shot('vier-wege')
  await s.in('Begründungen')
  await s.shot('vier-wege-mit')
- // verborgener Inhalt wird angezeigt: je Spalte bzw. untereinander für die Seite
- const marks=()=>page.evaluate(()=>[...document.querySelectorAll('#beam .beam-more')].filter(e=>e.offsetParent||getComputedStyle(e).position==='fixed'&&!e.hidden).map(e=>(e.closest('.beam-col')?[...document.querySelectorAll('#beam .beam-col')].indexOf(e.closest('.beam-col')):'seite')+e.dataset.dir))
- const scroller=()=>page.evaluate(()=>{const flow=matchMedia('(max-width:699px),(max-height:500px)').matches,l=flow?[document.querySelector('#beam')]:[...document.querySelectorAll('#beam .beam-lines')];return l.map((e,i)=>({name:flow?'seite':i,hidden:e.scrollHeight>e.clientHeight+1}))})
- const hidden=(await scroller()).filter(x=>x.hidden).map(x=>x.name)
- assert.deepEqual(await marks(),hidden.map(n=>n+'down'),'Anzeige unten')
- if(hidden.length){
-  await s.shot('mehr-unten')
-  await page.evaluate(()=>document.querySelectorAll('#beam,#beam .beam-lines').forEach(e=>e.scrollTop=1e5))
-  await page.waitForFunction(()=>![...document.querySelectorAll('#beam .beam-more[data-dir=down]')].some(e=>!e.hidden))
-  assert.deepEqual(await marks(),hidden.map(n=>n+'up'),'Anzeige oben');await s.shot('mehr-oben')
-  await page.evaluate(()=>document.querySelectorAll('#beam,#beam .beam-lines').forEach(e=>e.scrollTop=0))
+ // verborgener Inhalt wird angezeigt, in eigenen Streifen, die keine Zeile überdecken
+ const frame=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+ const scrollTo=async part=>{await page.evaluate(part=>document.querySelectorAll('#beam,#beam .beam-scroll,#beam .beam-lines').forEach(e=>e.scrollTop=part*(e.scrollHeight-e.clientHeight)),part);await frame()}
+ const look=()=>page.evaluate(()=>{
+  const d=document.querySelector('#beam'),cols=[...d.querySelectorAll('.beam-col')]
+  const marks=[...d.querySelectorAll('.beam-more')].filter(e=>e.getBoundingClientRect().height&&getComputedStyle(e).visibility==='visible')
+  let covered=0
+  for(const line of d.querySelectorAll('.beam-line,.beam-cmd')){
+   const r=line.getBoundingClientRect();let top=Math.max(0,r.top),bottom=Math.min(innerHeight,r.bottom) // nur der sichtbare Teil
+   for(let p=line.parentElement;p!==d;p=p.parentElement)if(getComputedStyle(p).overflowY!=='visible'&&getComputedStyle(p).display!=='contents'){const q=p.getBoundingClientRect();top=Math.max(top,q.top);bottom=Math.min(bottom,q.bottom)}
+   for(const m of marks){const q=m.getBoundingClientRect(),h=Math.min(bottom,q.bottom)-Math.max(top,q.top),w=Math.min(r.right,q.right)-Math.max(r.left,q.left);if(h>.5&&w>.5)covered=Math.max(covered,Math.round(100*h/r.height))}
+  }
+  const flow=matchMedia('(max-width:699px),(max-height:500px)').matches
+  const scrollers=flow?[d.querySelector('.beam-scroll')??d]:[...d.querySelectorAll('.beam-lines')]
+  return {covered,marks:marks.map(e=>(e.closest('.beam-col')?cols.indexOf(e.closest('.beam-col')):'seite')+e.dataset.dir).sort(),
+   hidden:scrollers.map((e,i)=>({name:flow?'seite':i,above:e.scrollTop>2,below:e.scrollHeight-e.clientHeight-e.scrollTop>2})),
+   box:scrollers.map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.height)]}),font:d.style.getPropertyValue('--beam')}
+ })
+ const seen=[]
+ for(const [part,name] of [[0,'anfang'],[.33,'33'],[.66,'66'],[1,'ende']]){
+  await scrollTo(part)
+  const now=await look();seen.push(now)
+  if(size.width<1920)await s.shot('mehr-'+name)
  }
+ assert.deepEqual(seen.map(x=>x.covered),[0,0,0,0],size.width+'x'+size.height+' Marke überdeckt Zeilen (% je Stelle)')
+ for(const now of seen){
+  assert.deepEqual(now.marks,now.hidden.flatMap(x=>[x.above&&x.name+'up',x.below&&x.name+'down'].filter(Boolean)).sort(),'Marken passen zum Verborgenen')
+  assert.deepEqual(now.box,seen[0].box,'Spalte springt beim Scrollen nicht')
+ }
+ if(size.width<1920)assert(seen[0].marks.some(x=>x.endsWith('down'))&&seen[3].marks.some(x=>x.endsWith('up')))
+ // neu gemessen bleibt alles gleich: keine Schleife zwischen Streifen und Schriftwahl
+ await scrollTo(0)
+ await page.evaluate(()=>{beamFit();beamFit()});await frame()
+ assert.deepEqual(await look(),seen[0])
  // Aufdecken holt eine neue Zeile ins Bild, auch untereinander
  await s.in('Alles verdecken')
  for(let i=1;i<=7;i++){
@@ -133,11 +155,11 @@ async function show(browser,size){
  // am Handy: Zeilen nicht unnötig zerteilen, Weiter und Zurück bleiben erreichbar
  if(!wide){
   assert.equal(px,24,'untereinander nicht größer, wenn schon umgebrochen wird')
-  await page.evaluate(()=>{document.querySelector('#beam').scrollTop=1e5})
+  await page.evaluate(()=>{document.querySelector('#beam .beam-scroll').scrollTop=1e5})
   const nav=await beam.getByRole('button',{name:'Weiter'}).boundingBox()
   assert(nav.y>=0&&nav.y+nav.height<=size.height,'Weiter sichtbar '+nav.y)
   await s.shot('unten')
-  await page.evaluate(()=>{document.querySelector('#beam').scrollTop=0})
+  await page.evaluate(()=>{document.querySelector('#beam .beam-scroll').scrollTop=0})
  }
  await s.rule('4 Wege')
  // weiter Aufdecken bringt die neue Zeile ins Bild

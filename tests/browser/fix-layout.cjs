@@ -71,7 +71,21 @@ checks.tastatur=async browser=>{
  await page.evaluate(()=>beginTap())
  await kb(page,'h').press('Enter')
  assert.match(await lastLine(page),/^x\+1-1=5-1$|^x=5-1$|^x=4$/)
+ // Die Rechnung ist ein einziger Tab-Halt, die Pfeiltasten wechseln die Stelle
+ await page.evaluate(()=>{state.blocks=[1,2,3].map(i=>mathblock(i+'+x=5',40,30+200*i));active=state.blocks[0].id;render()})
+ const stops=()=>page.evaluate(()=>[...document.querySelectorAll('.block')].map(el=>el.querySelectorAll('[data-kb][tabindex="0"]').length))
+ assert.deepEqual(await stops(),[1,0,0])
+ await kb(page,'la').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight')
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.path),'lb')
+ await page.keyboard.press('ArrowLeft')
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.op),'l')
+ assert.deepEqual(await stops(),[1,0,0])
+ // eine andere Rechnung: Enter auf ihrem Griff
+ await page.locator('.grip').nth(2).press('Enter')
+ assert.equal(await page.evaluate(()=>!!document.activeElement.dataset.kb&&document.activeElement.closest('.block').dataset.id===state.blocks[2].id&&active===state.blocks[2].id),true)
+ assert.deepEqual(await stops(),[0,0,1])
  // Griff: Pfeiltasten
+ await sheet(page,'x+1=5')
  const at=()=>page.evaluate(()=>[state.blocks[0].x,state.blocks[0].y])
  const [x,y]=await at()
  await page.locator('.grip').press('ArrowRight');await page.locator('.grip').press('Shift+ArrowDown')
@@ -223,6 +237,8 @@ checks.namen=async browser=>{
  assert.deepEqual(bad,{})
  assert.equal(await page.getByRole('button',{name:'Zeilenmenü'}).count(),1)
  assert.equal(await page.getByRole('button',{name:'Entfernen',exact:true}).count(),1)
+ assert.equal(await page.getByRole('button',{name:'Zeile ändern',exact:true}).count(),1)
+ assert.equal(await page.getByRole('button',{name:'Bearbeiten'}).count(),0,'kein zweiter Knopf „Bearbeiten“ auf dem Blatt')
  await page.done()
 }
 

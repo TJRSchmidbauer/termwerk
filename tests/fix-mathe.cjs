@@ -23,4 +23,8 @@ block('x<1');assert.throws(()=>t("both(b,'div',parse('-π').l)"));
 // Variablen neben π bleiben Bedingungen
 block('y=π');t("opened=[];both(b,'div',parse('π·x').l)");assert.equal(t('opened.length'),1);const html=t('opened[0][2]').replace(/<[^>]*>/g,'');assert.match(html,/x = 0/);assert.doesNotMatch(html,/π = 0/)
 
+// 2: Wertetabelle vergleicht ohne Rundungsfehler
+const row=(text,x)=>{block(text);t('opened=[];active=b.id;valueTable()');return [...t('opened[0][2]').matchAll(/<tr><th>(-?\d)<\/th>(.*?)<\/tr>/g)].find(m=>+m[1]===x)[2].replace(/.*<td>/,'').replace('</td>','')}
+for(const [text,x,want] of [['0,1x≤0,3',3,'erfüllt'],['0,1x≥0,3',3,'erfüllt'],['0,1x>0,3',3,'nicht erfüllt'],['0,1x<0,3',3,'nicht erfüllt'],['0,1x=0,3',3,'erfüllt'],['0,1x≠0,3',3,'nicht erfüllt'],['0,1x+0,2x-0,3x≤0',3,'erfüllt'],['x>2',3,'erfüllt'],['x>3',3,'nicht erfüllt'],['π·0,1x≤π·0,3',3,'erfüllt'],['sqrt(2)x>3·sqrt(2)',3,'nicht erfüllt'],['0,1x+0,2x-0,3x+π≤π',3,'erfüllt'],['1/x≤1',0,'—']])assert.equal(row(text,x),want,text)
+
 console.log('fix-mathe: ok')

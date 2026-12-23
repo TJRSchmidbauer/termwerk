@@ -37,6 +37,10 @@ assert(line('-3x<12','x<-4').includes('x = -5'.replace('-','−')),line('-3x<12'
 
 // Keine Seite leerräumen: 3x+12+27=0 ist kein typischer Fehler
 assert.equal(line('3(x+4)=27','x=-13'),null)
+// Umgeformt oder Seiten vertauscht, x auf beiden Seiten: keine Aussage über das Zeichen
+for(const [a,b] of [['x+3<2x+5','4x+10<2x+6'],['x+3<2x+5','2x+4<x+2'],['2x<6x','3x<x'],['x+1<2x','4x<2x+2']])assert.equal(line(a,b),null,a+' → '+b)
+// Multipliziert statt dividiert: nie „nur einen Teil dividiert“
+for(const [a,b] of [['x/2+3=7','x+3=14'],['x/4+2=5','x+2=20'],['0,5x+3=7','x+3=14'],['x/3+1=2','x+1=6'],['x/2+3<7','x+3<14']])assert.equal(line(a,b),null,a+' → '+b)
 // Sammlung: bankCheck zeigt die Erklärung, richtige Antworten nie
 const check=(id,value)=>{elements['#bank-answer-'+id]=undefined;const input=fake('#bank-answer-'+id);input.value=value;input.closest=()=>({querySelector:()=>fake('x')});run('bankCheck('+id+')');return elements['#bank-feedback-'+id].textContent}
 const items=t('bankItems')
@@ -64,7 +68,10 @@ assert(hits/guesses<0.05,hits+' von '+guesses)
 
 // Manuelle Zeile: diagnose nutzt die Erklärung, sonst die bisherige Meldung
 assert(t('diagnose(parse("3(x+4)"),parse("3x+4"))').includes(marks.first))
-assert(t('diagnose(parse("3x+4"),parse("8x"))').startsWith('Prüfe gleichartige Terme'))
+// Ohne Treffer nur eine neutrale Meldung, nie eine ungeprüfte Ursache
+const neutral='Dieser Schritt konnte nicht bestätigt werden. Vergleiche ihn noch einmal mit der Zeile davor.'
+for(const [a,b] of [['3x+4','8x'],['x/2=3','x=5'],['-2x<6','x<7'],['3(x+1)=6','x=9'],['x^2=9','x=3'],['2x+3=7','2x=9'],['x+3<2x+5','4x+10<2x+6'],['x/2+3=7','x+3=14']])
+ assert.equal(t(`diagnose(parse(${q(a)}),parse(${q(b)}))`),neutral,a+' → '+b)
 
 // Zufall: viele richtige Umschreibungen ohne Diagnose, willkürliche falsche Antworten fast nie
 let seed=1

@@ -1120,12 +1120,7 @@ function linkedInsert(id,path){attempt(()=>{tryDrop({...selected},{id,path,side:
 function diagnose(a,b){
 const slip=typicalError(a,b)
 if(slip)return slip
-if(a.r&&b.r&&a.r===b.r&&(eq(a.l,b.l)!==eq(a.h,b.h))&&!equivalent({l:a.l},{l:b.l})!==!equivalent({l:a.h},{l:b.h}))return 'Prüfe, ob du auf beiden Seiten dieselbe Operation ausgeführt hast.'
-if(a.r&&flip(a.r)!==a.r&&equivalent(a,{...b,r:flip(b.r)}))return 'Bei einem negativen Faktor muss sich die Richtung des Vergleichs ändern.'
-for(let k of ['l','h']){let x=a[k],y=b[k];if(!x||!y)continue;if(is(x,'mul')&&expand(x))return 'Kontrolliere beim Ausmultiplizieren jeden Summanden und sein Vorzeichen.'
-if(is(x,'div'))return 'Kürzen geht nur bei gemeinsamen Faktoren. Beachte die ausgeschlossenen Werte.'
-if(is(x,'pow'))return 'Prüfe beide Vorzeichen und die Definitionsmenge.'}
-return 'Prüfe gleichartige Terme und Vorzeichen. Dieser Schritt konnte nicht bestätigt werden.'}
+return 'Dieser Schritt konnte nicht bestätigt werden. Vergleiche ihn noch einmal mit der Zeile davor.'}
 function snap(d,t){if(!t?.closest('.current'))return;let target={id:t.closest('.block').dataset.id,path:t.dataset.path,side:t.closest('[data-side]')?.dataset.side,rel:t.hasAttribute('data-rel'),zone10:d.zone10},label=''
 let old=[change,both,combine,rootCases];try{change=(b,e)=>{safe(e);if(!eq(e,last(b).e))label=estr(e)};combine=()=>label='Gleichungen verbinden';rootCases=()=>label='Wurzelfälle prüfen';both=(b,op,a)=>{if(!d.rel&&b.id===d.id){label=preview9(d,op,un(a))||'';return}let e=last(b).e,n=num(a);if(['mul','div'].includes(op)&&!n?.n)return;if(!poly(a))return;change(b,{r:['mul','div'].includes(op)&&n?.n<0?flip(e.r):e.r,l:B(op,e.l,a),h:B(op,e.h,a)})};tryDrop(d,target)}catch{}finally{[change,both,combine,rootCases]=old}if(label){t.classList.add('drop');d.ghost.textContent='→ '+label}else d.ghost.textContent=d.rel?'=':str(get(last(find(d.id)).e,d.path))}
 let playTimer
@@ -5166,7 +5161,7 @@ function slipFind(a,b,answer){
   const keys=Object.keys(p),v=keys.find(k=>k.length===1)
   if(keys.length!==2||!v||!p['']||Object.keys(q).some(k=>k))continue
   const k=p[v],c=q['']??N(0)
-  if(one(k))continue
+  if(k.d!==1||Math.abs(k.n)<2)continue // bei x/2 wird multipliziert, nicht dividiert
   for(const [b0,c0] of [[p[''],slipNum('div',c,k)],[slipNum('div',p[''],k),c]]){
    const x=clean({[v]:N(1),'':b0}),y=clean({'':c0})
    list.push({kind:'divide',l:swap?y:x,h:swap?x:y,r:k.n<0?flip(a.r):a.r})
@@ -5189,12 +5184,12 @@ function slipFind(a,b,answer){
    if(s&&s.v===got.v&&s.r===got.r&&eq(s.x,got.x)&&!vague())kinds.add(c.kind)
   }else if(Object.keys(diff).length&&(peq(diff,d)&&b.r===r||peq(diff,scale(d,N(-1)))&&b.r===flip(r)))kinds.add(c.kind)
  }
- // Zeichen nicht umgedreht
+ // Zeichen nicht umgedreht; bei Zeilen nur, wenn x auf einer Seite steht und dort geblieben ist
  if(flip(a.r)!==a.r&&right){
   const side=(p)=>Object.keys(p).some(k=>k)
   if(solved){
    if(!side(H)&&L[right.v]?.n<0&&got.v===right.v&&got.r===flip(right.r)&&eq(got.x,right.x))kinds.add('flip')
-  }else if(b.r===a.r&&side(L)===side(l)&&side(H)===side(h)&&!(eq(a.l,b.h)||eq(a.h,b.l))){
+  }else if(b.r===a.r&&side(L)!==side(H)&&side(L)===side(l)&&side(H)===side(h)&&!(eq(a.l,b.h)||eq(a.h,b.l))){
    const k=diff[right.v]&&slipNum('div',diff[right.v],base[right.v])
    if(k&&k.n<0&&peq(scale(base,k),diff))kinds.add('flip')
   }

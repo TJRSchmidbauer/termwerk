@@ -3748,6 +3748,396 @@ go=function(v){return v==='beam'?beamOpen():beamGo(v)}
 // Ein neuer Link soll nicht unter dem Beamer liegen bleiben
 window.addEventListener('hashchange',e=>{if(/#t\d+=/.test(e?.newURL??''))beamClose()})
 
+// Vom Text zur Gleichung: Textaufgaben in fünf Stufen
+const txtTasks=[
+{"id":"text-theater","grade":7,"topic":"eq","title":"Freilichttheater","text":"Familie Huber kauft {5 Karten|n} für das Freilichttheater. Eine Karte für Erwachsene kostet {12 €|e}, eine Karte für Kinder {7 €|k}. Zusammen bezahlt sie {45 €|s}. Die Vorstellung beginnt um {19 Uhr|-}. Wie viele Kinderkarten sind es?","var":"x","models":[{"label":"die Anzahl der Kinderkarten","terms":[["Anzahl der Erwachsenenkarten","5-x"],["Preis aller Kinderkarten in €","7x"],["Preis aller Erwachsenenkarten in €","12(5-x)"]],"eqs":["7x+12(5-x)=45"],"sol":["3"]},{"label":"die Anzahl der Erwachsenenkarten","terms":[["Anzahl der Kinderkarten","5-x"],["Preis aller Erwachsenenkarten in €","12x"],["Preis aller Kinderkarten in €","7(5-x)"]],"eqs":["12x+7(5-x)=45"],"sol":["2"]}],"wrong":[["der Preis einer Kinderkarte","Den Preis einer Kinderkarte kennst du schon. Gesucht ist eine Anzahl."]],"answer":{"value":"3","unit":"Kinderkarten"},"check":"3 · 7 € + 2 · 12 € = 45 €"},
+{"id":"text-rad","grade":7,"topic":"eq","title":"Radverleih","text":"Ein Radverleih am See verlangt {6 € Grundgebühr|g} und dazu {4 € für jede Stunde|h}. Der See ist {80 m tief|-}. Lena bezahlt {26 €|s}. Wie viele Stunden hatte sie das Rad?","var":"x","models":[{"label":"die Zahl der Stunden","terms":[["Kosten für alle Stunden in €","4x"],["Gesamtpreis in €","4x+6"]],"eqs":["4x+6=26"],"sol":["5"]}],"wrong":[["der Gesamtpreis in €","Der Gesamtpreis steht schon im Text: 26 €."],["der Preis für eine Stunde in €","Der Preis für eine Stunde steht schon im Text: 4 €."]],"answer":{"value":"5","unit":"Stunden"},"check":"6 € + 5 · 4 € = 26 €"},
+{"id":"text-beet","grade":7,"topic":"eq","title":"Zaun um das Beet","text":"Ein rechteckiges Beet ist {3 m länger als breit|d}. Für den Zaun rundherum braucht man genau {26 m|u}. Der Zaun ist {1 m hoch|-}. Wie breit ist das Beet?","var":"x","models":[{"label":"die Breite in m","terms":[["Länge in m","x+3"],["Umfang in m","2x+2(x+3)"]],"eqs":["2x+2(x+3)=26"],"sol":["5"]},{"label":"die Länge in m","terms":[["Breite in m","x-3"],["Umfang in m","2x+2(x-3)"]],"eqs":["2x+2(x-3)=26"],"sol":["8"]}],"wrong":[["der Umfang in m","Der Umfang ist bekannt: 26 m."]],"answer":{"value":"5","unit":"m"},"check":"Breite 5 m, Länge 8 m: 2 · 5 m + 2 · 8 m = 26 m"},
+{"id":"text-alter","grade":7,"topic":"eq","title":"Drei Geburtstage","text":"Paul ist {4 Jahre älter als Mia|p}. Ihr Großvater ist {fünfmal so alt wie Mia|g}. Zusammen sind die drei {88 Jahre alt|s}. Der Großvater wohnt {20 km entfernt|-}. Wie alt ist Mia?","var":"x","models":[{"label":"Mias Alter in Jahren","terms":[["Pauls Alter","x+4"],["Alter des Großvaters","5x"]],"eqs":["x+(x+4)+5x=88"],"sol":["12"]},{"label":"Pauls Alter in Jahren","terms":[["Mias Alter","x-4"],["Alter des Großvaters","5(x-4)"]],"eqs":["(x-4)+x+5(x-4)=88"],"sol":["16"]}],"wrong":[["die Summe der drei Alter","Die Summe ist bekannt: 88 Jahre."]],"answer":{"value":"12","unit":"Jahre"},"check":"12 + 16 + 60 = 88"},
+{"id":"text-helm","grade":7,"topic":"percent","title":"Helm im Angebot","text":"Ein Fahrradhelm ist {um 15 % reduziert|r} und kostet jetzt {51 €|n}. Er wiegt {300 g|-}. Was hat er vorher gekostet?","var":"x","models":[{"label":"der frühere Preis in €","terms":[["Preisnachlass in €","0.15x"],["neuer Preis in €","0.85x"]],"eqs":["0.85x=51"],"sol":["60"]}],"wrong":[["der neue Preis in €","Der neue Preis ist bekannt: 51 €."],["der Rabatt in Prozent","Der Rabatt ist bekannt: 15 %."]],"answer":{"value":"60","unit":"€"},"check":"15 % von 60 € sind 9 €, und 60 € − 9 € = 51 €"},
+{"id":"text-klettern","grade":8,"topic":"lines","title":"Kletterhalle","text":"In der Kletterhalle kostet ein Besuch {9 €|a}. Mit einer Monatskarte für {30 €|m} zahlt man nur noch {3 € je Besuch|b}. Die Wand ist {15 m hoch|-}. Bei wie vielen Besuchen im Monat kosten beide Möglichkeiten gleich viel?","var":"x","models":[{"label":"die Zahl der Besuche im Monat","terms":[["Kosten ohne Monatskarte in €","9x"],["Kosten mit Monatskarte in €","30+3x"]],"eqs":["9x=30+3x"],"sol":["5"]}],"wrong":[["die Kosten im Monat in €","Gefragt ist nach der Zahl der Besuche. Die Kosten drückst du damit aus."]],"answer":{"value":"5","unit":"Besuche"},"check":"5 · 9 € = 45 € und 30 € + 5 · 3 € = 45 €"},
+{"id":"text-aufzug","grade":8,"topic":"inequality","title":"Lastenaufzug","text":"Ein Lastenaufzug trägt {höchstens 600 kg|m}. Die Hausmeisterin wiegt {80 kg|p}, eine Kiste {35 kg|k}. Der Aufzug fährt in den {4. Stock|-}. Wie viele Kisten kann sie höchstens auf einmal mitnehmen?","var":"x","models":[{"label":"die Zahl der Kisten","terms":[["Masse aller Kisten in kg","35x"],["Gesamtmasse in kg","35x+80"]],"eqs":["35x+80≤600"],"sol":["x≤104/7"]}],"wrong":[["die Gesamtmasse in kg","Gefragt ist nach der Zahl der Kisten."]],"answer":{"value":"14","unit":"Kisten"},"answerHint":"Es gibt nur ganze Kisten. Mit 15 Kisten wäre der Aufzug überladen.","check":"14 · 35 kg + 80 kg = 570 kg, mit 15 Kisten wären es 605 kg"},
+{"id":"text-bus","grade":8,"topic":"frac","title":"Busfahrt","text":"Eine Klasse mietet einen Bus für {360 €|g}. Die Kosten werden gleichmäßig verteilt, jede Person zahlt {15 €|p}. Die Fahrt dauert {2 Stunden|-}. Wie viele Personen fahren mit?","var":"x","domain":"x ≠ 0","models":[{"label":"die Zahl der Personen","terms":[["Kosten je Person in €","360/x"]],"eqs":["360/x=15","15x=360"],"sol":["24"]}],"wrong":[["die Kosten je Person in €","Die Kosten je Person sind bekannt: 15 €."]],"answer":{"value":"24","unit":"Personen"},"check":"24 · 15 € = 360 €"},
+{"id":"text-becken","grade":8,"topic":"frac","title":"Zwei Zuläufe","text":"Ein Becken wird durch zwei Rohre gefüllt. Das erste Rohr allein braucht {6 Stunden|a}, das zweite allein {3 Stunden|b}. Das Becken ist {2 m tief|-}. Wie lange dauert es, wenn beide Rohre gleichzeitig offen sind?","var":"x","models":[{"label":"die Zeit in Stunden mit beiden Rohren","terms":[["Anteil des ersten Rohrs in dieser Zeit","x/6"],["Anteil des zweiten Rohrs in dieser Zeit","x/3"],["ganzes Becken","1"]],"eqs":["x/6+x/3=1"],"sol":["2"]}],"wrong":[["die Wassermenge in Litern","Die Wassermenge ist weder bekannt noch gesucht. Rechne mit Anteilen des Beckens."]],"answer":{"value":"2","unit":"Stunden"},"check":"In 2 Stunden füllen die Rohre 1/3 und 2/3, zusammen das ganze Becken"},
+{"id":"text-garten","grade":9,"topic":"application","title":"Garten mit 84 m²","text":"Ein rechteckiger Garten ist {5 m länger als breit|d}. Seine Fläche beträgt {84 m²|f}. Das Haus daneben ist {9 m hoch|-}. Wie breit ist der Garten?","var":"x","domain":"x > 0","models":[{"label":"die Breite in m","terms":[["Länge in m","x+5"],["Fläche in m²","x(x+5)"]],"eqs":["x(x+5)=84"],"sol":["7","-12"]},{"label":"die Länge in m","terms":[["Breite in m","x-5"],["Fläche in m²","x(x-5)"]],"eqs":["x(x-5)=84"],"sol":["12","-7"]}],"wrong":[["die Fläche in m²","Die Fläche ist bekannt: 84 m²."]],"answer":{"value":"7","unit":"m"},"answerHint":"Eine Breite kann nicht negativ sein.","check":"7 m · 12 m = 84 m²"},
+{"id":"text-terrasse","grade":9,"topic":"application","title":"Terrasse vergrößern","text":"Eine quadratische Terrasse wird vergrößert: {Jede Seite ist danach 2 m länger|d}. Die neue Fläche ist {81 m²|f}. Eine Platte kostet {6 €|-}. Wie lang war eine Seite vorher?","var":"x","domain":"x > 0","models":[{"label":"die frühere Seitenlänge in m","terms":[["neue Seitenlänge in m","x+2"],["neue Fläche in m²","(x+2)^2"]],"eqs":["(x+2)^2=81"],"sol":["7","-11"]},{"label":"die neue Seitenlänge in m","terms":[["frühere Seitenlänge in m","x-2"],["neue Fläche in m²","x^2"]],"eqs":["x^2=81"],"sol":["9","-9"]}],"wrong":[["die neue Fläche in m²","Die neue Fläche ist bekannt: 81 m²."]],"answer":{"value":"7","unit":"m"},"answerHint":"Eine Seitenlänge kann nicht negativ sein. Prüfe auch, ob nach der alten oder der neuen Seite gefragt ist.","check":"7 m + 2 m = 9 m und 9 m · 9 m = 81 m²"},
+{"id":"text-fall","grade":9,"topic":"application","title":"Stein im freien Fall","text":"Ein Stein fällt von einem {45 m hohen Turm|h}. Ohne Luftwiderstand ist der Fallweg in Metern ungefähr {5 · t²|s}, wenn t die Zeit in Sekunden ist. Der Stein wiegt {2 kg|-}. Nach welcher Zeit kommt er unten an?","var":"t","domain":"t ≥ 0","models":[{"label":"die Fallzeit in Sekunden","terms":[["Fallweg in m nach t Sekunden","5t^2"]],"eqs":["5t^2=45"],"sol":["3","-3"]}],"wrong":[["die Höhe des Turms in m","Die Höhe ist bekannt: 45 m."]],"answer":{"value":"3","unit":"Sekunden"},"answerHint":"Eine Fallzeit kann nicht negativ sein.","check":"5 · 3² = 45"}
+]
+const txtTask=id=>txtTasks.find(q=>q.id===id)
+const txtStages=['Angaben markieren','Variable festlegen','Terme aufstellen','Gleichung aufstellen','Rechnen und antworten']
+const txtPhrase=/\{([^|}]*)\|([^}]*)\}/g // {Text|Schlüssel}, Schlüssel „-“ = unnötige Angabe
+const txtPlain=q=>q.text.replace(txtPhrase,'$1')
+const txtKeys=q=>[...q.text.matchAll(txtPhrase)].map(m=>m[2])
+const txtPhrases=q=>[...q.text.matchAll(txtPhrase)].map(m=>m[1])
+const txtQuestion=q=>txtPlain(q).match(/[^.!?]*\?\s*$/)[0].trim()
+// Auswahl zu „x steht für …“: gemischt, aber bei jedem Öffnen gleich
+function txtOptions(q){
+ const mix=s=>{let h=0x811c9dc5;for(const c of q.id+s)h=Math.imul(h^c.codePointAt(0),0x01000193);return h>>>0}
+ return [...q.models.map((m,i)=>({label:m.label,model:i})),...q.wrong.map(([label,why])=>({label,why}))].sort((a,b)=>mix(a.label)-mix(b.label))
+}
+
+// Rechnerischer Vergleich
+function txtValue(a,x){
+ if(a.t==='n')return a.n/a.d
+ if(a.t==='v')return x
+ const l=txtValue(a.a,x)
+ if(a.t==='group')return l
+ if(a.t==='neg')return -l
+ if(a.t==='sqrt')return Math.sqrt(l)
+ if(a.t==='abs')return Math.abs(l)
+ if(!a.b)return NaN
+ const r=txtValue(a.b,x)
+ return a.t==='add'?l+r:a.t==='sub'?l-r:a.t==='mul'?l*r:a.t==='div'?l/r:a.t==='pow'?l**r:NaN
+}
+const txtPoints=[0.7,1.3,2.9,4.1,5.7,8.3,11.9,-2.3,17.5]
+const txtNear=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b))
+const txtVars=a=>!a?[]:a.t==='v'?[a.v]:[...txtVars(a.a),...txtVars(a.b)]
+const txtUnreadable='Das kann ich nicht lesen. Prüfe Klammern und Rechenzeichen.'
+// Eingabe lesen: nur die Variable der Aufgabe
+function txtRead(q,input){
+ if(typeof input!=='string'||!input.trim())return {error:'Hier fehlt noch deine Eingabe.'}
+ if(input.length>200)return {error:'Das ist zu lang.'}
+ let e
+ try{e=safe(parse(input))}catch{return {error:txtUnreadable}}
+ if([...txtVars(e.l),...txtVars(e.h)].some(v=>v!==q.var))return {error:'Benutze als Buchstaben nur '+q.var+'.'}
+ return {e}
+}
+function txtTermCheck(q,input,expected){
+ const {e,error}=txtRead(q,input);if(error)return error
+ if(e.r)return 'Hier gehört ein Term hin, ohne Vergleichszeichen.'
+ const want=parse(expected)
+ if(equivalent(e,want))return ''
+ let n=0
+ for(const x of txtPoints){
+  const a=txtValue(e.l,x),b=txtValue(want.l,x)
+  if(!Number.isFinite(b))continue
+  if(!Number.isFinite(a)||!txtNear(a,b)){n=0;break}
+  n++
+ }
+ return n>=6?'':'Dieser Term passt noch nicht.'
+}
+// Gleichwertig: l−h beider Gleichungen ist an vielen Stellen im selben Verhältnis
+function txtSameEquation(s,m){
+ if(equivalent(s,m))return true
+ let factor=null,n=0
+ for(const x of txtPoints){
+  const a=txtValue(s.l,x)-txtValue(s.h,x),b=txtValue(m.l,x)-txtValue(m.h,x)
+  if(!Number.isFinite(a)||!Number.isFinite(b))continue
+  if(Math.abs(b)<1e-9){if(Math.abs(a)>1e-9)return false;continue}
+  factor??=a/b
+  if(!txtNear(a/b,factor))return false
+  n++
+ }
+ return n>=6&&Math.abs(factor)>1e-9&&(factor<0?flip(m.r):m.r)===s.r
+}
+const txtBare=a=>{a=un(a);return a.t==='v'||(a.t==='neg'||a.t==='pm')&&txtBare(a.a)}
+const txtSolvedForm=e=>[[e.l,e.h],[e.h,e.l]].some(([a,b])=>txtBare(a)&&!txtVars(b).length)
+const txtModelEquation=(q,i,e)=>q.models[i].eqs.some(text=>txtSameEquation(e,parse(text)))
+function txtEquationCheck(q,i,input){
+ const {e,error}=txtRead(q,input);if(error)return error
+ if(!e.r)return 'Zu einer Gleichung oder Ungleichung gehören zwei Seiten und ein Zeichen dazwischen.'
+ if(!txtVars(e.l).length&&!txtVars(e.h).length)return 'In deiner Zeile kommt '+q.var+' nicht vor.'
+ if(txtSolvedForm(e))return 'Das ist schon die Lösung. Stelle zuerst die Gleichung aus dem Text auf.'
+ if(txtModelEquation(q,i,e))return ''
+ const wants=parse(q.models[i].eqs[0]).r
+ if(q.models[i].eqs.some(text=>txtSameEquation(e,{...parse(text),r:e.r})))
+  return wants==='='?'Die Terme passen, aber das Zeichen nicht. Laut Text ist etwas genau gleich.'
+   :e.r==='='?'Die Terme passen, aber das Zeichen nicht. Muss wirklich genau so viel herauskommen?'
+   :'Die Terme passen, aber das Zeichen nicht. Prüfe die Richtung und ob die Grenze selbst erlaubt ist.'
+ if(q.models.some((m,j)=>j!==i&&txtModelEquation(q,j,e)))return 'Diese Zeile passt zu einer anderen Bedeutung von '+q.var+'. Sieh dir „Variable festlegen“ noch einmal an.'
+ return 'Das passt noch nicht zum Text. Überlege, was genau mit wem verglichen wird.'
+}
+// Die Antwort: Zahl, auf Wunsch mit der Einheit der Aufgabe
+function txtNumber(q,input){
+ const m=String(input).trim().replace(/−/g,'-').replace(/^[a-z]\s*=\s*/i,'').match(/^(-?\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*(.*)$/)
+ if(!m||!['',q.answer.unit,q.answer.unit.replace(/[en]$/,''),q.answer.unit.replace(/en$/,'')].includes(m[3]))return NaN
+ return Number(m[1].replace(',','.'))/(m[2]?Number(m[2]):1)
+}
+function txtAnswerCheck(q,i,input){
+ const v=txtNumber(q,input),no=msg=>({ok:false,msg})
+ if(!Number.isFinite(v))return {ok:false,msg:'Gib nur eine Zahl ein. Die Einheit steht daneben.',unread:true}
+ if(Math.abs(v-txtNumber(q,q.answer.value))<1e-9)return {ok:true,msg:''}
+ const model=q.models[i],bad=[],other=[]
+ for(const text of model.sol){
+  const bound=text.includes('≤'),x=txtValue(parse(text.replace(/^.*≤/,'')).l,0)
+  if(bound)bad.push(x,Math.ceil(x)) // ganze Stückzahl: der Grenzwert selbst und das Aufrunden passen nicht
+  for(const value of [x,...model.terms.map(([,t])=>txtValue(parse(t).l,x))])(value<0?bad:other).push(value)
+ }
+ const hit=list=>list.some(w=>Math.abs(v-w)<(Number.isInteger(w)?1e-9:.02))
+ if(q.answerHint&&hit(bad))return no(q.answerHint)
+ if(hit(other)||hit(bad))return no('Prüfe, wonach gefragt ist.')
+ return no('Das stimmt noch nicht. Setze deine Zahl zur Probe in den Text ein.')
+}
+
+// Stand je Aufgabe: {id:{step,solved,…}}. Fremdes und Kaputtes wird beim Lesen aussortiert.
+const txtKey='termwerk-text-v1'
+let txtMemory=null // Stand der Sitzung, falls das Speichern gesperrt ist
+function txtLoad(){
+ try{const d=JSON.parse(txtMemory??localStorage.getItem(txtKey));if(wayObj(d))return d}catch{}
+ return {}
+}
+function txtClean(q,raw){
+ const x={step:1,solved:false,done:false,marks:[],draft:{pick:'',terms:[],eq:'',answer:''}}
+ if(!q||!wayObj(raw))return x
+ const text=s=>typeof s==='string'&&s.length<=200?s:''
+ x.solved=raw.solved===true
+ if(Array.isArray(raw.marks))x.marks=[...new Set(raw.marks)].filter(i=>Number.isInteger(i)&&i>=0&&i<txtKeys(q).length)
+ if(wayObj(raw.draft)){
+  const d=raw.draft
+  x.draft={pick:text(d.pick),terms:Array.isArray(d.terms)?d.terms.slice(0,5).map(text):[],eq:text(d.eq),answer:text(d.answer)}
+ }
+ if(Number.isInteger(raw.step)&&raw.step>=1&&raw.step<=5)x.step=raw.step
+ // Eine Stufe gilt nur, wenn die Angaben davor noch stimmen
+ if(x.step>2){if(Number.isInteger(raw.model)&&q.models[raw.model])x.model=raw.model;else x.step=2}
+ if(x.step>3){
+  const terms=q.models[x.model].terms
+  if(Array.isArray(raw.terms)&&terms.every(([,t],i)=>!txtTermCheck(q,raw.terms[i],t)))x.terms=raw.terms.slice(0,terms.length)
+  else x.step=3
+ }
+ if(x.step>4){if(!txtEquationCheck(q,x.model,raw.eq))x.eq=raw.eq;else x.step=4}
+ x.done=x.step===5&&raw.done===true
+ return x
+}
+const txtEntry=id=>{const d=txtLoad();return txtClean(txtTask(id),Object.hasOwn(d,id)?d[id]:null)}
+function txtUpdate(id,fn){
+ const x=txtEntry(id);fn(x)
+ const text=JSON.stringify({...txtLoad(),[id]:x})
+ try{localStorage.setItem(txtKey,text);txtMemory=null}catch{txtMemory=text}
+}
+function txtStatus(id){
+ const x=txtEntry(id),d=x.draft
+ return x.solved?'gelöst':x.step>1||x.marks.length||d.pick||d.eq||d.answer||d.terms.some(Boolean)?'begonnen':'offen'
+}
+
+// Ansicht
+let txtCurrent=null,txtNext=null,txtStage=1,txtTries=0,txtNote=''
+const txtFilter={grade:'',status:''}
+const txtShown=s=>s.replace(/\./g,',').replace(/\^2/g,'²')
+const txtFormula=s=>{try{return '<span class="txt-formula">'+formula(safe(parse(s)),false)+'</span>'}catch{return esc(s)}}
+// Brüche in Sätzen gesetzt zeigen
+const txtKeep=s=>s.replace(/(\d) (?=(?:€|kg|m|g|Uhr|%)(?![a-zäöü]))/g,'$1\u00a0') // Zahl und Einheit zusammen
+const txtRich=s=>txtKeep(esc(s)).replace(/(\d+)\/(\d+)/g,'<span class="frac"><span>$1</span><span class="fractionline"></span><span>$2</span></span>')
+const txtButton=(label,call,more='')=>'<button type="button"'+more+' onclick="'+call+'">'+label+'</button>'
+const txtShare=id=>shareOpen([{k:'x',id}],'Aufgabe teilen')
+function txtOpen(id){
+ if(!txtTask(id))return
+ if($('#modal').open)closeModal()
+ txtNext=id;go('texts')
+ window.scrollTo?.(0,0)
+}
+function txtPage(){
+ const q=txtTask(txtCurrent)
+ if(q)return txtDetail(q)
+ const list=txtTasks.filter(t=>(!txtFilter.grade||String(t.grade)===txtFilter.grade)&&(!txtFilter.status||txtStatus(t.id)===txtFilter.status))
+ const filter=(key,value,label,name)=>txtButton(label,'txtShow(\''+key+'\',\''+value+'\')',' id="txt-'+key+'-'+(value||'all')+'" aria-label="'+name+'" aria-pressed="'+(txtFilter[key]===value)+'"')
+ $('#root').innerHTML='<section class="viewpage txt-page txt-list"><h1>Textaufgaben</h1><p>Vom Text zur Gleichung, Schritt für Schritt.</p>'+
+  '<div class="inline txt-filter" role="group" aria-label="Klasse">'+['','7','8','9'].map(g=>filter('grade',g,g?'Klasse '+g:'Alle Klassen',g?'Klasse '+g:'Alle Klassen')).join('')+'</div>'+
+  '<div class="inline txt-filter" role="group" aria-label="Stand">'+['','offen','begonnen','gelöst'].map(s=>filter('status',s,s||'Jeder Stand',s||'Jeder Stand')).join('')+'</div>'+
+  (list.length?'<div class="grid">'+list.map(t=>'<article class="tile txt-card"><div class="inline"><span class="pill">Klasse '+t.grade+'</span><span class="pill">'+txtStatus(t.id)+'</span></div><h3>'+esc(t.title)+'</h3><p>'+esc(txtPlain(t))+'</p><div class="inline txt-actions">'+
+   txtButton('Aufgabe öffnen','txtOpen(\''+t.id+'\')',' class="primary"')+shareButton('txtShare(\''+t.id+'\')')+'</div></article>').join('')+'</div>':'<p>Hier ist gerade keine Aufgabe. Wähle einen anderen Filter.</p>')+'</section>'
+}
+function txtShow(key,value){txtFilter[key]=value;txtPage();$('#txt-'+key+'-'+(value||'all'))?.focus?.()}
+// Der Text: in Stufe 1 zum Antippen, danach oben mit den wichtigen Angaben
+function txtText(q,x){
+ const pick=txtStage===1,keys=txtKeys(q);let i=0
+ const html=txtKeep(esc(q.text)).replace(/\{([^|}]*)\|([^}]*)\}([.,:;?!]?)/g,(all,words,key,mark)=>{
+  const n=i++
+  if(pick)return '<span class="txt-keep">'+txtButton(words,'txtMark('+n+')',' class="txt-mark" id="txt-mark-'+n+'" aria-pressed="'+x.marks.includes(n)+'"')+mark+'</span>'
+  return (x.step>1&&keys[n]!=='-'?'<strong class="txt-need">'+words+'</strong>':words)+mark
+ })
+ return '<div class="tile txt-text'+(pick?'':' txt-stick')+'"'+(pick?'':' tabindex="0" role="region" aria-label="Aufgabentext"')+'><p>'+html+'</p></div>'
+}
+const txtHelp=[
+ 'Frage dich bei jeder Angabe: Brauche ich sie, um die Frage zu beantworten?',
+ 'Der Buchstabe steht für etwas, das du noch nicht kennst. Was im Text schon als Zahl steht, braucht keinen Buchstaben.',
+ 'Sage zuerst in Worten, wie man die Größe bekommt. Setze dann zur Probe eine Zahl für den Buchstaben ein.',
+ 'Suche im Text, was genau so groß ist wie etwas anderes oder eine Grenze nicht überschreiten darf. Deine Terme helfen dir.',
+ 'Forme Zeile für Zeile um. Lies danach die Frage noch einmal und prüfe, wofür dein Buchstabe steht.']
+const txtKeypad=(q,relations)=>'<div class="inline txt-keys" role="group" aria-label="Zeichen einfügen">'+
+ [[q.var,q.var],['+','plus'],['−','minus'],['·','mal'],['/','Bruchstrich'],['(','Klammer auf'],[')','Klammer zu'],['²','hoch zwei'],...(relations?[['=','ist gleich'],['<','kleiner'],['>','größer'],['≤','höchstens'],['≥','mindestens']]:[])]
+  .map(([k,name])=>txtButton(k,'txtInsert(\''+k+'\')',' aria-label="'+name+'"')).join('')+'</div>'
+const txtField=(id,label,value,field)=>'<label class="txt-field" for="'+id+'">'+label+'</label><input type="text" id="'+id+'" value="'+esc(value)+'" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="'+field+'" onfocus="txtFocus=this.id">'
+const txtPreview=s=>{if(!s.trim())return '';try{return formula(safe(parse(s)),false)}catch{return ''}}
+let txtFocus=''
+function txtBody(q,x){
+ const d=x.draft,model=q.models[x.model]
+ if(txtStage===1)return '<p>Tippe im Text alles an, was du zum Lösen brauchst.</p>'
+ if(txtStage===2)return '<fieldset><legend>'+q.var+' steht für …</legend>'+txtOptions(q).map((o,i)=>'<label class="txt-option"><input type="radio" name="txt-pick" id="txt-pick-'+i+'" value="'+i+'"'+(d.pick===o.label?' checked':'')+' onchange="txtPick('+i+')"><span>'+esc(o.label)+'</span></label>').join('')+'</fieldset>'
+ if(txtStage===3)return '<p>'+q.var+' steht für '+esc(model.label)+'. Schreibe jede Größe mit '+q.var+' auf.</p>'+model.terms.map(([name],i)=>{
+  const value=d.terms[i]??x.terms?.[i]??''
+  return '<div class="txt-term">'+txtField('txt-term-'+i,esc(name),value,'txtType('+i+',this.value)')+'<div class="txt-preview" id="txt-preview-'+i+'">'+txtPreview(value)+'</div><p class="txt-result" id="txt-result-'+i+'"></p></div>'
+ }).join('')+txtKeypad(q)
+ if(txtStage===4){
+  const value=d.eq||x.eq||''
+  return '<p>'+q.var+' steht für '+esc(model.label)+'. Stelle die Gleichung oder Ungleichung aus dem Text auf.</p>'+
+   (q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+txtField('txt-eq','Deine Gleichung',value,'txtType(\'eq\',this.value)')+'<div class="txt-preview" id="txt-preview-eq">'+txtPreview(value)+'</div>'+
+   '<div class="inline txt-found" role="group" aria-label="Deine Terme einfügen">'+model.terms.map(([name],i)=>txtButton('<small>'+esc(name)+'</small>'+txtFormula(x.terms[i]),'txtInsertTerm('+i+')')).join('')+'</div>'+txtKeypad(q,true)
+ }
+ return txtFormula(x.eq)+'<p>'+q.var+' steht für '+esc(model.label)+'.'+(q.domain?' Bedingung: '+esc(q.domain):'')+'</p>'+
+  '<div class="inline">'+txtButton('Auf dem Blatt rechnen','txtSheet()')+'</div><p class="txt-question">'+esc(txtQuestion(q))+'</p>'+
+  '<div class="inline txt-answer">'+txtField('txt-answer','Antwort',d.answer,'txtType(\'answer\',this.value)')+'<span>'+esc(q.answer.unit)+'</span></div>'
+}
+function txtSummary(q,x,k){
+ if(k===1)return '<p>Wichtig: '+txtPhrases(q).filter((w,i)=>txtKeys(q)[i]!=='-').map(esc).join(' · ')+'</p>'
+ if(k===2)return '<p>'+q.var+' steht für '+esc(q.models[x.model].label)+'.</p>'
+ if(k===3)return '<ul class="txt-terms">'+q.models[x.model].terms.map(([name],i)=>'<li><span>'+esc(name)+':</span> '+txtFormula(x.terms[i])+'</li>').join('')+'</ul>'
+ return k===4?txtFormula(x.eq):''
+}
+function txtDetail(q){
+ const x=txtEntry(q.id),done=txtStage===5&&x.done
+ const stages=txtStages.map((name,i)=>{
+  const k=i+1,open=k===txtStage,past=!open&&(k<x.step||k===5&&x.done)
+  const head='<div class="inline txt-stagehead"><h2 id="txt-h'+k+'" tabindex="-1">'+k+' · '+name+'</h2>'+
+   (past?'<span class="pill">erledigt</span>'+txtButton('Wieder öffnen','txtGo('+k+')',' aria-label="Stufe '+k+' wieder öffnen"'):!open&&k===x.step?txtButton('Weiter hier','txtGo('+k+')'):!open?'<span class="pill">kommt noch</span>':'')+'</div>'
+  let body=past&&k<x.step?txtSummary(q,x,k):''
+  if(open&&done)body='<p class="txt-done" role="status">Richtig gelöst. Antwort: '+esc(q.answer.value+' '+q.answer.unit)+'</p><p>Probe: '+txtRich(q.check)+'</p><div class="inline">'+txtButton('Von vorn beginnen','txtRestart()')+txtButton('Alle Textaufgaben','go(\'texts\')')+'</div>'
+  else if(open)body=(txtNote?'<p class="hint" role="status">'+esc(txtNote)+'</p>':'')+'<form onsubmit="txtCheck();return false" novalidate>'+txtBody(q,x)+
+   '<p class="txt-say" id="txt-say" role="status" aria-live="polite"></p><div class="inline txt-actions"><button type="submit" class="primary">Prüfen</button>'+txtButton('Zeigen','txtReveal()',' id="txt-reveal"'+(txtTries<2?' hidden':''))+'</div></form>'+
+   '<details><summary>Hilfe</summary><p>'+txtHelp[i]+'</p></details>'
+  return '<section class="tile txt-stage'+(open?' txt-now':'')+'" aria-labelledby="txt-h'+k+'">'+head+body+'</section>'
+ }).join('')
+ $('#root').innerHTML='<section class="viewpage txt-page"><div class="inline">'+txtButton('Alle Textaufgaben','go(\'texts\')')+shareButton('txtShare(\''+q.id+'\')')+'</div>'+
+  '<h1>'+esc(q.title)+'</h1><div class="inline"><span class="pill">Klasse '+q.grade+'</span><span class="pill" id="txt-status">'+txtStatus(q.id)+'</span></div>'+txtText(q,x)+stages+'</section>'
+}
+// Neu zeichnen und den Fokus sinnvoll setzen; unter dem stehenden Text bleibt Platz
+function txtDraw(focus){
+ txtPage()
+ const el=focus&&$(focus);if(!el?.focus)return
+ el.focus({preventScroll:true})
+ if(!el.scrollIntoView)return
+ if(el.style)el.style.scrollMarginTop=(($('.txt-stick')?.offsetHeight||0)+24)+'px'
+ el.scrollIntoView({block:el.id?.startsWith('txt-h')?'start':'nearest'})
+}
+function txtGo(k){
+ if(k>txtEntry(txtCurrent).step)return
+ txtStage=k;txtTries=0;txtNote='';txtDraw('#txt-h'+k)
+}
+function txtSay(text){const el=$('#txt-say');if(el)el.textContent=text}
+function txtFail(text){
+ txtTries++;txtSay(text)
+ const el=$('#txt-reveal');if(el&&txtTries>=2)el.hidden=false
+}
+function txtMark(n){
+ txtUpdate(txtCurrent,x=>x.marks=x.marks.includes(n)?x.marks.filter(i=>i!==n):[...x.marks,n])
+ $('#txt-mark-'+n)?.setAttribute('aria-pressed',String(txtEntry(txtCurrent).marks.includes(n)));txtSay('')
+ const s=$('#txt-status');if(s)s.textContent=txtStatus(txtCurrent)
+}
+function txtPick(i){txtUpdate(txtCurrent,x=>x.draft.pick=txtOptions(txtTask(txtCurrent))[i].label);txtSay('')}
+function txtType(key,value){
+ txtUpdate(txtCurrent,x=>{
+  if(typeof key!=='number'){x.draft[key]=value;return}
+  x.draft.terms=Array.from({length:Math.max(key+1,x.draft.terms.length)},(_,i)=>x.draft.terms[i]??x.terms?.[i]??'')
+  x.draft.terms[key]=value
+ })
+ const preview=$('#txt-preview-'+key);if(preview)preview.innerHTML=txtPreview(value)
+}
+// Einfügen an der Schreibmarke des zuletzt benutzten Feldes
+function txtInsert(text){
+ const input=$('#'+(txtFocus||(txtStage===4?'txt-eq':'txt-term-0')));if(!input)return
+ const from=input.selectionStart??input.value.length,to=input.selectionEnd??from
+ input.value=input.value.slice(0,from)+text+input.value.slice(to)
+ input.focus();input.setSelectionRange?.(from+text.length,from+text.length)
+ txtType(txtStage===4?'eq':Number(input.id.split('-').pop()),input.value)
+}
+function txtInsertTerm(i){
+ const text=txtEntry(txtCurrent).terms[i],a=parse(text).l
+ txtInsert(['add','sub','neg'].includes(a.t)?'('+text+')':text)
+}
+function txtAdvance(step,change){
+ txtUpdate(txtCurrent,x=>{change?.(x);x.step=Math.max(x.step,step)})
+ txtStage=txtEntry(txtCurrent).step;txtTries=0
+ txtDraw('#txt-h'+txtStage)
+}
+function txtCheck(){
+ const q=txtTask(txtCurrent),x=txtEntry(q.id),d=x.draft;txtNote=''
+ if(txtStage===1){
+  const keys=txtKeys(q),extra=x.marks.some(i=>keys[i]==='-'),missing=keys.some((k,i)=>k!=='-'&&!x.marks.includes(i))
+  if(extra||missing)return txtFail([extra&&'Eine Angabe brauchst du nicht.',missing&&'Es fehlt noch eine Angabe.'].filter(Boolean).join(' '))
+  return txtAdvance(2)
+ }
+ if(txtStage===2){
+  const option=txtOptions(q).find(o=>o.label===d.pick)
+  if(!option)return txtSay('Wähle zuerst aus, wofür '+q.var+' stehen soll.')
+  if(option.model===undefined)return txtFail(option.why)
+  const changed=x.model!==undefined&&x.model!==option.model
+  if(changed)txtNote=q.var+' steht jetzt für etwas anderes. Terme, Gleichung und Antwort beginnen neu.'
+  return txtAdvance(3,e=>{
+   e.model=option.model
+   if(changed){delete e.terms;delete e.eq;e.step=3;e.done=false;e.draft={...e.draft,terms:[],eq:'',answer:''}}
+  })
+ }
+ if(txtStage===3){
+  const terms=q.models[x.model].terms,values=terms.map((t,i)=>d.terms[i]??x.terms?.[i]??'')
+  const errors=terms.map(([,expected],i)=>txtTermCheck(q,values[i],expected))
+  errors.forEach((e,i)=>{const el=$('#txt-result-'+i);if(el)el.textContent=e||'Passt.';$('#txt-term-'+i)?.setAttribute('aria-invalid',String(!!e))})
+  if(errors.some(Boolean))return txtFail('Noch nicht alle Terme passen.')
+  return txtAdvance(4,e=>{e.terms=values;e.draft.terms=[]})
+ }
+ if(txtStage===4){
+  const value=$('#txt-eq')?.value??d.eq,error=txtEquationCheck(q,x.model,value)
+  if(error)return txtFail(error)
+  // eine andere Gleichung: die Antwort wird neu geprüft
+  return txtAdvance(5,e=>{if(e.eq!==value)e.done=false;e.eq=value;e.draft.eq=''})
+ }
+ const result=txtAnswerCheck(q,x.model,d.answer)
+ if(result.unread)return txtSay(result.msg)
+ if(!result.ok)return txtFail(result.msg)
+ txtUpdate(q.id,e=>{e.done=true;e.solved=true})
+ txtDraw('#txt-h5')
+}
+// Trägt die Lösung der Stufe ein; bestätigen muss man selbst
+function txtReveal(){
+ const q=txtTask(txtCurrent),x=txtEntry(q.id),model=q.models[x.model]
+ txtUpdate(q.id,e=>{
+  if(txtStage===1)e.marks=txtKeys(q).flatMap((k,i)=>k==='-'?[]:[i])
+  if(txtStage===2)e.draft.pick=q.models[0].label
+  if(txtStage===3)e.draft.terms=model.terms.map(([,t])=>txtShown(t))
+  if(txtStage===4)e.draft.eq=txtShown(model.eqs[0])
+  if(txtStage===5)e.draft.answer=q.answer.value
+ })
+ txtDraw('.txt-now button[type="submit"]')
+ txtSay('Die Lösung ist eingetragen. Sieh sie dir an und tippe auf „Prüfen“.')
+}
+function txtRestart(){
+ txtUpdate(txtCurrent,x=>{delete x.model;delete x.terms;delete x.eq;Object.assign(x,{step:1,done:false,marks:[],draft:{pick:'',terms:[],eq:'',answer:''}})})
+ txtStage=1;txtTries=0;txtNote='';txtDraw('#txt-h1')
+}
+// Die Gleichung des Schülers als normaler Block; dieselbe liegt nur einmal auf dem Blatt
+function txtSheet(){
+ const q=txtTask(txtCurrent),x=txtEntry(q.id);if(x.step<5)return
+ const made=mathblock(x.eq),same=b=>b.text?.id===q.id&&b.steps&&eq(b.steps[0].e,made.steps[0].e)
+ go('board') // erst auf dem sichtbaren Blatt ist ein freier Platz messbar
+ let b=state.blocks.find(same)
+ if(!b){
+  b=Object.assign(made,{text:{id:q.id},subject:bankTopics[q.topic]?.[2]??q.title},placement())
+  checkpoint();state.blocks.push(b);active=b.id;render();if(wayClear(b))render()
+ }else{active=b.id;render()}
+ scrollActive();save()
+}
+routes5.texts=txtPage
+menus9.nav.Üben.push(['Textaufgaben','texts'])
+// „texts“ aus dem Menü zeigt die Übersicht, txtOpen die Aufgabe
+const txtGoView=go
+go=function(v){
+ if(v==='texts'){
+  txtCurrent=txtNext;txtNext=null;txtTries=0;txtNote=''
+  if(txtCurrent){const x=txtEntry(txtCurrent);txtStage=x.step}
+ }
+ return txtGoView(v)
+}
+shareText=id=>{const q=txtTask(id);return q?{title:q.title,prompt:txtPlain(q),open:()=>txtOpen(id)}:null}
+// Kasten unter der Rechnung zur Textaufgabe
+const txtBlockHTML=blockHTML
+blockHTML=function(b){
+ const h=txtBlockHTML(b),q=b.kind==='math'&&!b.assignment&&txtTask(b.text?.id)
+ if(!q)return h
+ let model
+ try{const start=estr(b.steps[0].e);model=q.models.find((m,i)=>!txtEquationCheck(q,i,start))}catch{}
+ return h.replace(wayTools,m=>'<span class="way-tools">'+m+'</span>').replace('</article>',()=>'<div class="hint way-box txt-box"><b>'+esc(q.title)+'</b><p>'+esc(txtQuestion(q))+'</p>'+
+  (model?'<p>'+q.var+' steht für '+esc(model.label)+'.</p>':'')+(q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+
+  '<div class="inline way-actions">'+txtButton('Zurück zur Aufgabe','txtOpen(\''+q.id+'\')')+'</div></div></article>')
+}
+
 render();save();
 </script><style id="identity11">
 @media screen{
@@ -3928,4 +4318,52 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .beam-why{font-size:18px}
 }
 @media print{#beam{display:none!important}}
+/* Textaufgaben */
+.txt-page:not(.txt-list){max-width:820px}
+.txt-page button{min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px}
+.txt-page button[hidden]{display:none}
+.txt-page [tabindex="-1"]:focus{outline:none}
+.txt-filter{margin:8px 0}
+.txt-filter button[aria-pressed=true]{background:#302b28;border-color:#302b28;color:#fff8ee}
+.txt-list .grid{margin-top:14px}
+.txt-card{display:flex;flex-direction:column;overflow-wrap:anywhere}
+.txt-card .txt-actions{margin-top:auto}
+.txt-text{margin:12px 0;padding:14px 16px}
+.viewpage .txt-text p{color:var(--ink);font-size:18px;line-height:1.55;margin:0}
+.viewpage .txt-text:not(.txt-stick) p{line-height:3}
+.txt-keep{white-space:nowrap}
+.txt-page .txt-mark{display:inline-block;white-space:normal;text-align:left;max-width:100%;vertical-align:baseline;margin:0 1px;padding:6px 9px;font:inherit;line-height:1.4;color:var(--ink);background:#fffaf2;border:2px dashed #a08d7d}
+.txt-page .txt-mark[aria-pressed=true]{background:#FBE3D1;border:2px solid #302b28;font-weight:700}
+.txt-mark[aria-pressed=true]::before{content:'✓ '}
+.txt-stick~.txt-stage :is(input,button,summary){scroll-margin-top:calc(38vh + 12px)}
+.txt-need{text-decoration:underline;text-decoration-color:#A0502C;text-decoration-thickness:2px;text-underline-offset:3px}
+.txt-stick{position:sticky;top:0;z-index:4;max-height:38vh;overflow:auto;box-shadow:var(--shadow)}
+.txt-stage{margin:10px 0;padding:12px 16px}
+.txt-now{border:2px solid #A0502C}
+.txt-stagehead{justify-content:space-between}
+.txt-stagehead h2{margin:4px 0!important;font-size:20px!important;flex:1 1 200px}
+.txt-page summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer}
+.txt-page fieldset{border:0;padding:0;margin:8px 0;min-width:0}
+.txt-page legend{font-weight:700;font-size:18px;padding:0}
+.txt-option{display:flex;gap:12px;align-items:center;min-height:44px;padding:4px 0;cursor:pointer}
+.txt-option input{width:24px;height:24px;flex:none}
+.txt-field{display:block;font-weight:700;margin:10px 0 4px}
+.txt-page input[type=text]{width:100%;min-height:44px;font-size:18px;padding:8px 10px;box-sizing:border-box}
+.txt-preview .formula,.txt-formula .formula{font-size:22px;gap:4px;flex-wrap:wrap;justify-content:flex-start;pointer-events:none;min-height:0}
+.txt-formula .formula .side,.txt-formula .formula .node,.txt-preview .formula .side,.txt-preview .formula .node{min-width:0;max-width:100%;flex-wrap:wrap}
+.txt-formula{display:inline-block;max-width:100%;vertical-align:middle}
+.txt-terms{padding-left:18px;margin:6px 0}
+.txt-keys,.txt-found{margin:8px 0;gap:6px}
+.txt-keys button{font-size:20px;padding:4px 8px}
+.txt-found button{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;text-align:left}
+.viewpage .txt-say,.viewpage .txt-result{color:var(--ink);font-weight:700;margin:6px 0}
+.txt-say:empty,.txt-result:empty{margin:0}
+.txt-page input[aria-invalid=true]{border:2px dashed var(--error)}
+.viewpage .txt-question,.viewpage .txt-done{color:var(--ink);font-weight:700;font-size:18px}
+.txt-answer{flex-wrap:nowrap}
+.txt-answer .txt-field{margin:0}
+.txt-answer input[type=text]{width:8em;flex:0 1 8em;min-width:0}
+.txt-actions{margin:8px 0}
+@media screen and (max-width:540px){.viewpage .txt-text p{font-size:16px}}
+@media print{.txt-box .way-actions,.txt-page button:not(.txt-mark),.txt-page form{display:none!important}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

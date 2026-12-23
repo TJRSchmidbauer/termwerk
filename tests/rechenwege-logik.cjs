@@ -202,6 +202,14 @@ assert.equal(short('-(4x)/(-4)'),'x');assert.equal(short('-(6x)/(-3)'),'2·x');a
 assert.equal(short('x/3*5'),null);assert.equal(short('x/4*7'),null)
 for(const a of ['x/3*6','x/4*6','(x+1)/3*6','x/(-3)*6','x/3*(-6)'])assert(t(`equivalent(parse('${a}'),{l:simplify(parse('${a}').l)})`),a)
 
+// Faktor mal Kehrbruch kürzt, Klammern bleiben ungerechnet
+for(const [a,b] of [['5(x+2)*(1/5)','x + 2'],['5*(1/5)*(x+2)','x + 2'],['4x^2*(1/4)','x^2'],['1/5*(5(x+2))','x + 2'],['1/5*5(x+2)','x + 2'],['6(x+1)*(1/3)','2·(x + 1)'],['4x*(-1/4)','-x'],['-4x*(1/4)','-x'],['6x*(-1/3)','-2·x'],['6(x+1)*(1/4)','3·(x + 1)/2'],['2x*(1/4)','x/2'],['0.2*5(x+2)','x + 2']])assert.equal(short(a),b,a)
+for(const a of ['5(x+2)*(1/3)','(x+2)*(1/5)','(10x+5)*(1/5)','0.5x*0.5','x*(1/5)','5(x+2)*(x/5)'])assert.equal(short(a),null,a)
+// Bruch durch Zahl kürzt nur bei gemeinsamem Teiler, der Nenner bleibt
+for(const [a,b] of [['(6/(x-2))/3','2/(x - 2)'],['(6/(x-2))/4','3/(2·(x - 2))'],['(6/(x-2))/(-3)','-2/(x - 2)'],['(3/(x-2))/3','1/(x - 2)'],['(6x/(x-2))/3','2·x/(x - 2)']])assert.equal(short(a),b,a)
+for(const a of ['(6/(x-2))/5','(7/(x-2))/3','((x+6)/(x-2))/3'])assert.equal(short(a),null,a)
+for(const a of ['5(x+2)*(1/5)','6(x+1)*(1/4)','4x*(-1/4)','(6/(x-2))/4','(6/(x-2))/(-3)'])assert(t(`(()=>{const a=parse('${a}').l,b=simplify(a),at=(n,x)=>n.t==='v'?N(x):n.a?n.b?B(n.t,at(n.a,x),at(n.b,x)):U(n.t,at(n.a,x)):n;return [3,5,-4,11].every(x=>eq(num(at(a,x)),num(at(b,x))))})()`),a)
+
 // Klammern hinter Plus und Minus lösen sich in einem Schritt auf
 const open=s=>t(`(()=>{const r=expand(parse('${s}').l);return r&&str(r)})()`)
 for(const [a,b] of [['10-(x-4)','10 - x + 4'],['14x+35-(7x+7)','14·x + 35 - 7·x - 7'],['x+(2x-3)','x + 2·x - 3'],['-(x-4)','-x + 4'],['3x-(x-2)+5','3·x - x + 2 + 5'],['(x-2)+5','x - 2 + 5'],['5+(-(x-4))','5 - x + 4'],['10-(-x+4)','10 + x - 4'],['10-(6-4)','10 - 6 + 4'],['10-(x-(2+x))','10 - x + (2 + x)'],['(2x+5)-(x+1)','2·x + 5 - x - 1']])assert.equal(open(a),b,a)
@@ -225,4 +233,17 @@ const kinds=(start,moves)=>{t(`var wf=mathblock('${start}',0,0);state.blocks=[wf
 assert.deepEqual(kinds('x/2=5/2',()=>{cmd('mul','2');calc('l');cmd('div','2')}),[])
 assert.deepEqual(kinds('x=5',()=>{cmd('mul','2');cmd('div','2');calc('l');calc('h')}),[])
 assert.deepEqual(kinds('x=5',()=>{cmd('mul','2');cmd('div','2');drag('lab','lb');calc('h')}),[])
+// Status der Fehlersuche: gefunden, aber noch nicht gelöst
+store.clear();t('wayMemory=null');ctx.localStorage.getItem=k=>store.has(k)?store.get(k):null;ctx.localStorage.setItem=(k,v)=>{store.set(k,String(v))}
+const stateOf=(id,found,solved)=>{store.clear();t(`wayMemory=null;wayUpdate('${id}',x=>{x.found=${found};x.solved=${solved}})`);return t(`wayStatus(wayTask('${id}'))`)}
+assert.equal(stateOf('eq-fehler-zahl-wegschaffen',false,false),'offen')
+assert.equal(stateOf('eq-fehler-zahl-wegschaffen',true,false),'Fehler gefunden')
+assert.equal(stateOf('eq-fehler-zahl-wegschaffen',true,true),'gelöst')
+assert.equal(stateOf('eq-gesperrt-teilen',true,false),'offen')
+// Anzeigetexte: Minus als −, nicht als Bindestrich
+const shown=JSON.parse(t('JSON.stringify(wayTasks.flatMap(q=>[q.title,q.prompt,...q.hints,q.lockNote,q.domain,q.misconception].filter(Boolean)).concat(Object.values(wayLockText)))'))
+assert.deepEqual(shown.filter(x=>/(^|[\s(„=≠<>≤≥+·|])-(?=[\dxa-z(√])/.test(x)),[])
+assert(shown.includes('Überlege, welche Rechnung eine −5 tatsächlich beseitigt.'));assert(shown.includes('x ≠ −1'))
+// Die Bedingung steht schon im Kasten
+assert.equal(t("wayTask('frac-zwei-wege-nenner').hints[0]"),'Multipliziere mit dem Nenner. Warum ist das für x ≠ 2 erlaubt?')
 console.log('PASS')

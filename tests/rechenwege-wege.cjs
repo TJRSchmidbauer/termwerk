@@ -445,6 +445,35 @@ function flow(){
   assert.deepEqual(Object.keys(JSON.parse(t('JSON.stringify(wayLoad().tasks)'))),['a'],JSON.stringify(bad))
  }
 
+ // Am Blatt nur mit Befehl und Antippen des Rechenzeichens (oder „Berechnen“), mit und ohne „schnell rechnen“
+ const touch=path=>`drag={type:'math',id:b.id,path:'${path}',op:true,el:{dataset:{},classList:{remove(){}}}};wire();window.onpointerup({})`
+ const solve=(q,fast,moves,end,kinds)=>{
+  store.clear();t('wayMemory=null;state.blocks=[]');t(`state.settings.fast=${fast}`);start(q)
+  for(const m of moves){const n=t('b.steps.length');step(m==='root'?'rootCases(b)':m.includes(' ')?`both(b,'${m.split(' ')[0]}',parse('${m.split(' ')[1]}').l)`:touch(m));assert.equal(t('b.steps.length'),n+1,q+' '+fast+' '+m+' | '+t('estr(last(b).e)')+' | '+toast())}
+  assert.equal(t('estr(last(b).e)'),end,q);assert.equal(status(q),q.includes('zwei')?'1 Weg gefunden':'gelöst',q)
+  assert.deepEqual(JSON.parse(t('JSON.stringify(wayKinds(b.steps))')),kinds,q+' '+fast)
+ }
+ for(const fast of [false,true]){
+  solve('eq-gesperrt-teilen',fast,['mul 1/5','l','h','sub 2','l','h'],'x = 7',['B·','B+'])
+  solve('quad-gesperrt-teilen',fast,['add 100','l','h','mul 1/4','l','h','root'],'x = ±5',['B+','B·','W'])
+  solve('frac-zwei-wege-nenner',fast,['div 3','l','h','mul x-2','add 2','l','h'],'4 = x',['B·','B·','B+'])
+ }
+ t('state.settings.fast=false')
+ // „Berechnen“ im Menü tut dasselbe
+ start('eq-gesperrt-teilen');step("both(b,'mul',parse('1/5').l)");step("selected={id:b.id,path:'l'};runOp(operations(last(b).e,'l').findIndex(o=>o.label.startsWith('Berechnen')))");assert.equal(t('estr(last(b).e)'),'x + 2 = 45·1/5')
+
+ // Fehlersuche nach dem Fund: eigener Auftrag, Status „Fehler gefunden“, keine Such-Hilfen
+ store.clear();t('wayMemory=null;state.blocks=[]')
+ const bug='eq-fehler-zahl-wegschaffen'
+ t(`wayUpdate('${bug}',x=>x.found=true);wayContinue('${bug}');var b=find(active)`)
+ assert(box().includes('<p>Rechne von hier aus richtig weiter.</p>'),box());assert(!box().includes('Genau eine Zeile'));assert(!box().includes('<summary>'));assert(box().includes('>Fehler gefunden<'))
+ step("both(b,'add',N(5))");step(line('4x=16'));step("both(b,'div',N(4))");step(line('x=4'));assert(box().includes('>gelöst<'))
+ // Gespeicherte Wege zeigen das Minus als −
+ store.clear();t('wayMemory=null')
+ t("wayUpdate('inequality-zwei-wege-negativer-faktor',x=>x.ways.push({kinds:['B·'],lines:[{e:parse('x>1'),why:'Auf beiden Seiten dividieren (-2)'}]}))")
+ const seen=t("(()=>{const o=openModal;let a;openModal=(...x)=>a=x;try{wayOpen('inequality-zwei-wege-negativer-faktor')}finally{openModal=o}return a[2]})()")
+ assert(seen.includes('Auf beiden Seiten dividieren (−2)'),seen)
+
  // alte Sterne
  assert.deepEqual(JSON.parse(t('JSON.stringify(state.progress)')),{5:3})
  store.clear();t('wayMemory=null;state.blocks=[];undo=[];redo=[]')
@@ -486,6 +515,7 @@ function overview(){
  const before=modal(id)
  assert.equal(before.split('wayPick(').length-1,q.lines.length);assert.equal(before.split('class="formula"').length-1,q.lines.length)
  assert(!before.includes(wrong));assert(!before.includes('wayContinue'))
+ assert(before.includes('id="wayHints"'));assert(before.includes('<summary>Hilfe 1'));fake('#wayHints').innerHTML='alt'
  assert(!before.includes(t("formula(parse('4x=16'),false)")))
  const pick=i=>{fake('#wayFeedback').textContent='';t(`wayPick('${id}',${i})`);return fake('#wayFeedback').textContent}
  assert.equal(pick(0),'Das ist die Aufgabenstellung. Suche in den Zeilen darunter.')
@@ -497,8 +527,11 @@ function overview(){
  fake('#wayResult').innerHTML='';pick(q.wrongIndex)
  assert.equal(t(`wayEntry('${id}').found`),true)
  assert(fake('#wayResult').innerHTML.includes(wrong));assert(fake('#wayResult').innerHTML.includes('wayContinue'))
+ // Nach dem Fund verschwinden die Such-Hilfen, die Karte zeigt den Stand
+ assert.equal(fake('#wayHints').innerHTML,'');assert.equal(fake('#way-state-'+id).textContent,'Fehler gefunden')
  // erneut geöffnet: direkt der Fund, mit Wort und nicht nur Farbe
  const after=modal(id)
+ assert(!after.includes('<summary>'));assert(root().includes('id="way-state-'+id+'">Fehler gefunden<'))
  assert(after.includes(wrong));assert(after.includes('way-wrong'));assert(after.includes('Hier steckt der Fehler'))
  t(`wayContinue('${id}')`)
  assert.equal(t('view'),'board');assert.equal(t('state.blocks.length'),1);assert.equal(t('estr(find(active).steps[0].e)'),t(`estr(safe(parse('${q.lines[q.wrongIndex-1]}')))`))

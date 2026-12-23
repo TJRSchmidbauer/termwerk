@@ -77,7 +77,7 @@ async function drag(s,from,to){
  }
  await glide(at,await middle(to))
  await up()
- await s.page.waitForTimeout(500) // kurz nach dem Loslassen wird der nächste Fingertipp noch verschluckt
+ await s.page.waitForTimeout(1000) // bis etwa 500 ms nach dem Loslassen wird der nächste Fingertipp noch verschluckt
 }
 
 async function cards(s){
@@ -160,6 +160,45 @@ async function locked(s){
  await s.narrow('Sperre')
 }
 
+// Ohne Ziehen: nur Befehlsstrich und Antippen der Rechenzeichen führen bis zur Lösung
+async function tapOnly(s){
+ await s.start('Ohne Teilen')
+ await s.command('mul','1/5');await s.calc('l','h')
+ await s.shot('kehrbruch-gekuerzt')
+ await s.command('sub','2');await s.calc('l','h')
+ assert.equal((await s.rows()).at(-1),'x = 7');assert.equal(await s.toast(),'Gelöst.')
+ await s.shot('ohne-teilen-geloest')
+ await s.start('Nenner mit x')
+ await s.command('div','3');await s.calc('l','h')
+ assert.equal((await s.rows()).at(-1),'2/(x - 2) = 1')
+ await s.command('mul','x-2');await s.command('add','2');await s.calc('l','h')
+ assert.equal((await s.rows()).at(-1),'4 = x');assert.equal(await s.toast(),FIRST)
+ await s.narrow('Nenner mit x');await s.shot('nenner-geloest')
+}
+
+// Am Handy ist jede Startzeile und jede Zeile der Musterwege ganz zu sehen
+async function visible(s){
+ const {page}=s
+ await s.start('Ohne Teilen')
+ const result=await page.evaluate(()=>{
+  const kept=state.blocks,current=active,out=[];let count=0
+  for(const task of wayTasks){
+   const lines=[...new Set([task.start,...(task.routes||[[task.lines[task.wrongIndex-1],...task.correction]]).flat()])]
+   const b=wayBlock(task);b.x=14;b.y=18;b.steps=lines.map((text,i)=>({e:parse(text),why:i?'':'Start'}))
+   state.blocks=[b];active=b.id;render();count++
+   const view=document.querySelector('.viewport').getBoundingClientRect(),right=Math.min(innerWidth,view.right)
+   document.querySelectorAll('.block .step').forEach((step,i)=>{
+    const body=step.querySelector('.stepbody').getBoundingClientRect(),limit=Math.min(body.right,right)
+    const cut=(list,edge)=>[...step.querySelectorAll(list)].some(n=>{const r=n.getBoundingClientRect();return r.width&&(r.right>edge+1||r.left<view.left-1)})
+    if(cut('.formula *',limit)||cut('.way-tools button,.command10,.stepmenu',right))out.push(task.id+': '+lines[i])
+   })
+  }
+  state.blocks=kept;active=current;render()
+  return {count,out}
+ })
+ assert.deepEqual(result,{count:24,out:[]},s.size.name)
+}
+
 // ein neu gestarteter Block verdeckt keinen früheren Rechenweg
 async function uncovered(s){
  await s.start('Ohne Teilen')
@@ -225,9 +264,17 @@ async function keyboard(s){
  assert((await page.locator('#wayResult').textContent()).includes(text))
  assert.equal(await page.locator('#modal .way-wrong .way-mark').textContent(),'Hier steckt der Fehler')
  assert.equal(await page.evaluate(()=>document.activeElement.id),'wayContinue')
+ // nach dem Fund: keine Such-Hilfen mehr, die Karte dahinter zeigt den Stand
+ assert.equal(await page.locator('#modal summary').count(),0)
+ assert.equal(await s.status(title),'Fehler gefunden')
  await s.narrow('nach dem Fund');await s.shot('fehler-nachher')
  await enter()
  await s.block().waitFor();assert.deepEqual(await s.rows(),['4·x - 5 = 11'])
+ const box=s.block().locator('.way-box')
+ assert.equal(await box.locator('p').first().textContent(),'Rechne von hier aus richtig weiter.')
+ assert.equal(await box.locator('.pill').textContent(),'Fehler gefunden')
+ assert.equal(await box.locator('summary').count(),0)
+ await s.shot('kasten-nach-fund')
  const command=async value=>{
   await tabTo('.block.activeblock .current .command10');await enter()
   await tabTo('#cmd10input');await page.keyboard.type(value);await enter()
@@ -307,7 +354,7 @@ async function noStorage(browser){
  await Promise.all([...SIZES.map(size=>run(size.name,async()=>{
   const s=await session(browser,size)
   try{
-   for(const step of [cards,twoWays,locked,uncovered,signs,roots,keyboard,reload,...(size.width===1280?[fileAndHistory,print]:[])])await step(s).catch(e=>{e.message=step.name+': '+e.message;throw e})
+   for(const step of [cards,twoWays,locked,uncovered,signs,roots,keyboard,reload,...(size.width>=390?[tapOnly]:[]),...(size.width<700?[visible]:[]),...(size.width===1280?[fileAndHistory,print]:[])])await step(s).catch(e=>{e.message=step.name+': '+e.message;throw e})
    assert.deepEqual(s.errors,[],'Konsole')
   }catch(e){await s.shot('fehlschlag');throw e}
  })),run('ohne localStorage',()=>noStorage(browser))])

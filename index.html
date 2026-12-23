@@ -2658,11 +2658,11 @@ const wayTasks=[
 {"id":"eq-gesperrt-subtrahieren","format":"einschraenkung","grade":7,"topic":"eq","title":"Ohne Subtrahieren","prompt":"Löse die Gleichung. Du darfst auf beiden Seiten nichts subtrahieren.","start":"20-3x=2x","target":{"type":"eq","v":"x","values":["4"]},"hints":["Auf welcher Seite soll x am Ende stehen?","Sorge dafür, dass das Minus vor dem x-Term verschwindet."],"locked":"sub","lockNote":"Gesperrt ist das Subtrahieren auf beiden Seiten, auch in der Form „plus eine negative Zahl“.","routes":[["20-3x=2x","20=5x","4=x"]]},
 {"id":"eq-gesperrt-ausmultiplizieren","format":"einschraenkung","grade":7,"topic":"eq","title":"Klammer bleibt zu","prompt":"Löse die Gleichung, ohne die Klammer auszumultiplizieren.","start":"6(2x-1)=30","target":{"type":"eq","v":"x","values":["3"]},"hints":["Betrachte die Klammer als einen einzigen Term.","Befreie die Klammer zuerst von ihrem Faktor."],"locked":"expand","lockNote":"Gesperrt ist jedes Ausmultiplizieren, auch wenn du dabei Terme zusammenfasst.","routes":[["6(2x-1)=30","2x-1=5","2x=6","x=3"]]},
 {"id":"eq-fehler-minus-vor-klammer","format":"fehlersuche","grade":7,"topic":"eq","title":"Rechnung prüfen: eine Klammer","prompt":"Genau eine Zeile ist falsch. Tippe sie an und rechne ab dort richtig weiter.","start":"10-(x-4)=3x+2","target":{"type":"eq","v":"x","values":["3"]},"hints":["Prüfe jede Zeile im Vergleich zur Zeile darüber.","Was macht ein Minus vor einer Klammer mit jedem Summanden darin?"],"lines":["10-(x-4)=3x+2","10-x-4=3x+2","6-x=3x+2","6=4x+2","4=4x","1=x"],"wrongIndex":1,"correction":["10-x+4=3x+2","14-x=3x+2","14=4x+2","12=4x","3=x"],"misconception":"Steht ein Minus vor der Klammer, wird nur das erste Vorzeichen geändert."},
-{"id":"eq-fehler-zahl-wegschaffen","format":"fehlersuche","grade":7,"topic":"eq","title":"Rechnung prüfen: x auf beiden Seiten","prompt":"Genau eine Zeile ist falsch. Tippe sie an und rechne ab dort richtig weiter.","start":"7x-5=3x+11","target":{"type":"eq","v":"x","values":["4"]},"hints":["Prüfe jede Umformung einzeln.","Überlege, welche Rechnung eine -5 tatsächlich beseitigt."],"lines":["7x-5=3x+11","4x-5=11","4x=6","x=1.5"],"wrongIndex":2,"correction":["4x=16","x=4"],"misconception":"Links wird 5 addiert, rechts aber 5 subtrahiert."},
+{"id":"eq-fehler-zahl-wegschaffen","format":"fehlersuche","grade":7,"topic":"eq","title":"Rechnung prüfen: x auf beiden Seiten","prompt":"Genau eine Zeile ist falsch. Tippe sie an und rechne ab dort richtig weiter.","start":"7x-5=3x+11","target":{"type":"eq","v":"x","values":["4"]},"hints":["Prüfe jede Umformung einzeln.","Überlege, welche Rechnung eine −5 tatsächlich beseitigt."],"lines":["7x-5=3x+11","4x-5=11","4x=6","x=1.5"],"wrongIndex":2,"correction":["4x=16","x=4"],"misconception":"Links wird 5 addiert, rechts aber 5 subtrahiert."},
 {"id":"terms-fehler-halb-ausmultipliziert","format":"fehlersuche","grade":7,"topic":"terms","title":"Rechnung prüfen: ein Term mit a","prompt":"Genau eine Zeile ist falsch. Tippe sie an und rechne ab dort richtig weiter.","start":"3(2a+4)-2a","target":{"type":"term","expr":"4a+12"},"hints":["Setze für a eine kleine Zahl ein und vergleiche die Zeilen.","Mit wie vielen Summanden muss der Faktor vor der Klammer malgenommen werden?"],"lines":["3(2a+4)-2a","6a+4-2a","4a+4"],"wrongIndex":1,"correction":["6a+12-2a","4a+12"],"misconception":"Der Faktor wird nur mit dem ersten Summanden in der Klammer multipliziert."},
-{"id":"frac-zwei-wege-nenner","format":"zwei-wege","grade":8,"topic":"frac","title":"Nenner mit x","prompt":"Löse die Gleichung auf zwei verschiedene Arten. Überlege, was du vor dem Multiplizieren tun kannst.","start":"6/(x-2)=3","target":{"type":"eq","v":"x","values":["4"]},"hints":["Gib zuerst an, welchen Wert x nicht annehmen darf.","Du kannst sofort mit dem Nenner multiplizieren oder vorher beide Seiten durch eine Zahl teilen."],"domain":"x ≠ 2","routes":[["6/(x-2)=3","6=3(x-2)","6=3x-6","12=3x","4=x"],["6/(x-2)=3","2/(x-2)=1","2=x-2","4=x"]]},
+{"id":"frac-zwei-wege-nenner","format":"zwei-wege","grade":8,"topic":"frac","title":"Nenner mit x","prompt":"Löse die Gleichung auf zwei verschiedene Arten. Überlege, was du vor dem Multiplizieren tun kannst.","start":"6/(x-2)=3","target":{"type":"eq","v":"x","values":["4"]},"hints":["Multipliziere mit dem Nenner. Warum ist das für x ≠ 2 erlaubt?","Du kannst sofort mit dem Nenner multiplizieren oder vorher beide Seiten durch eine Zahl teilen."],"domain":"x ≠ 2","routes":[["6/(x-2)=3","6=3(x-2)","6=3x-6","12=3x","4=x"],["6/(x-2)=3","2/(x-2)=1","2=x-2","4=x"]]},
 {"id":"inequality-zwei-wege-negativer-faktor","format":"zwei-wege","grade":8,"topic":"inequality","title":"Negativer Faktor","prompt":"Löse die Ungleichung auf zwei verschiedene Arten. Achte jedes Mal auf das Ungleichheitszeichen.","start":"-2(x-4)<6","target":{"type":"ineq","v":"x","r":">","value":"1"},"hints":["Du kannst mit der Klammer anfangen oder mit dem Faktor davor.","Überlege bei jedem Schritt, ob du mit einer negativen Zahl multiplizierst oder dividierst."],"routes":[["-2(x-4)<6","-2x+8<6","-2x<-2","x>1"],["-2(x-4)<6","x-4>-3","x>1"]]},
-{"id":"rational-gesperrt-ausmultiplizieren","format":"einschraenkung","grade":8,"topic":"rational","title":"Bruchgleichung ohne Ausmultiplizieren","prompt":"Löse die Gleichung. Ausmultiplizieren ist gesperrt.","start":"0=12/(x+1)-3","target":{"type":"eq","v":"x","values":["3"]},"hints":["Bringe zuerst den Bruch allein auf eine Seite.","Wenn eine Klammer mit Faktor entsteht, kannst du den Faktor auch anders loswerden."],"domain":"x ≠ -1","locked":"expand","lockNote":"Gesperrt ist jedes Ausmultiplizieren, auch wenn du dabei Terme zusammenfasst.","routes":[["0=12/(x+1)-3","3=12/(x+1)","3(x+1)=12","x+1=4","x=3"]]},
+{"id":"rational-gesperrt-ausmultiplizieren","format":"einschraenkung","grade":8,"topic":"rational","title":"Bruchgleichung ohne Ausmultiplizieren","prompt":"Löse die Gleichung. Ausmultiplizieren ist gesperrt.","start":"0=12/(x+1)-3","target":{"type":"eq","v":"x","values":["3"]},"hints":["Bringe zuerst den Bruch allein auf eine Seite.","Wenn eine Klammer mit Faktor entsteht, kannst du den Faktor auch anders loswerden."],"domain":"x ≠ −1","locked":"expand","lockNote":"Gesperrt ist jedes Ausmultiplizieren, auch wenn du dabei Terme zusammenfasst.","routes":[["0=12/(x+1)-3","3=12/(x+1)","3(x+1)=12","x+1=4","x=3"]]},
 {"id":"inequality-gesperrt-addieren","format":"einschraenkung","grade":8,"topic":"inequality","title":"Ohne Addieren","prompt":"Löse die Ungleichung, ohne auf beiden Seiten etwas zu addieren.","start":"7-3x<=x-5","target":{"type":"ineq","v":"x","r":"≥","value":"3"},"hints":["Wohin kannst du die x-Terme nur durch Subtrahieren bringen?","Am Ende bleibt ein negativer Faktor vor x. Was gilt dann für das Zeichen?"],"locked":"add","lockNote":"Gesperrt ist das Addieren auf beiden Seiten, auch in der Form „minus eine negative Zahl“.","routes":[["7-3x<=x-5","7-4x<=-5","-4x<=-12","x>=3"]]},
 {"id":"inequality-gesperrt-subtrahieren","format":"einschraenkung","grade":8,"topic":"inequality","title":"Nur nach oben","prompt":"Löse die Ungleichung. Du darfst auf beiden Seiten nichts subtrahieren.","start":"8-5x>=-2x-1","target":{"type":"ineq","v":"x","r":"≤","value":"3"},"hints":["Welcher x-Term lässt sich durch Addieren beseitigen?","Lies die letzte Zeile auch einmal von rechts nach links."],"locked":"sub","lockNote":"Gesperrt ist das Subtrahieren auf beiden Seiten, auch in der Form „plus eine negative Zahl“.","routes":[["8-5x>=-2x-1","8>=3x-1","9>=3x","3>=x"]]},
 {"id":"frac-fehler-rechte-seite","format":"fehlersuche","grade":8,"topic":"frac","title":"Rechnung prüfen: Bruchgleichung","prompt":"Genau eine Zeile ist falsch. Tippe sie an und rechne ab dort richtig weiter.","start":"2/x+1/3=1","target":{"type":"eq","v":"x","values":["3"]},"hints":["Sieh dir an, womit multipliziert wurde.","Wurde jeder Term auf beiden Seiten damit malgenommen?"],"domain":"x ≠ 0","lines":["2/x+1/3=1","6+x=1","x=-5"],"wrongIndex":1,"correction":["6+x=3x","6=2x","3=x"],"misconception":"Beim Multiplizieren mit dem Hauptnenner 3x wird die rechte Seite vergessen."},
@@ -2696,7 +2696,7 @@ function wayUpdate(id,fn){
 }
 function wayStatus(task){
  let x=wayEntry(task.id)
- if(task.format!=='zwei-wege')return x.solved?'gelöst':'offen'
+ if(task.format!=='zwei-wege')return x.solved?'gelöst':x.found&&task.format==='fehlersuche'?'Fehler gefunden':'offen'
  let n=x.ways.length
  return n===0?'offen':n===1?'1 Weg gefunden':'2 Wege gefunden'
 }
@@ -2859,7 +2859,8 @@ simplify=function(a){
  const r=waySimplify(a)
  if(r)return r
  // -(4x)/(-4) entsteht beim Zusammenfassen: beide Minus heben sich, dann kürzen
- if(a.t==='div'){const x=un(a.a),n=num(a.b);return is(x,'neg')&&n&&n.n<0?waySimplify(B('div',x.a,N(-n.n,n.d))):null}
+ if(a.t==='div'){const x=un(a.a),n=num(a.b);if(is(x,'neg')&&n&&n.n<0)return waySimplify(B('div',x.a,N(-n.n,n.d)))}
+ if(a.t==='div')return wayQuotient(a)
  if(a.t!=='mul')return null
  for(const [p,q] of [[un(a.a),un(a.b)],[un(a.b),un(a.a)]]){
   const n=is(p,'div')&&num(p.b),m=wayNumber(q)
@@ -2870,7 +2871,43 @@ simplify=function(a){
   const top=c.n===1?p.a:c.n===-1?neg(p.a):B('mul',N(c.n),p.a)
   return c.d===1?top:B('div',top,N(c.d))
  }
- return null
+ return wayReciprocal(a)
+}
+// Zahl als Faktor: ganze Zahl oder Bruch aus zwei Zahlen
+function wayFactor(a){
+ const n=wayNumber(a)
+ if(n)return n
+ a=un(a)
+ if(!is(a,'div'))return null
+ const x=wayNumber(a.a),y=wayNumber(a.b)
+ return x&&y&&y.n?num(B('div',x,y)):null
+}
+// Zahl·X mal Bruchzahl kürzen, wenn der Nenner dabei kleiner wird; X bleibt, wie es ist
+function wayReciprocal(a){
+ let c=N(1),under=1,whole=false
+ const rest=[]
+ for(const f of factors(a)){
+  const n=wayFactor(f)
+  if(!n){rest.push(f);continue}
+  c=num(B('mul',c,n))
+  if(n.d===1)whole=true;else under*=n.d
+ }
+ if(!whole||!rest.length||!c.n||c.d>=under)return null
+ const x=fromFactors(rest)
+ const top=c.n===1?x:c.n===-1?neg(x):fromFactors([N(c.n),...rest])
+ return c.d===1?top:B('div',top,N(c.d))
+}
+// (6/(x-2))/3: die Zahlen kürzen, der Nenner und damit der Definitionsbereich bleibt
+function wayQuotient(a){
+ const x=un(a.a),n=wayNumber(a.b)
+ if(!is(x,'div')||!n||n.d!==1||!n.n||num(x.b))return null
+ const fs=factors(x.a),i=fs.findIndex(f=>wayNumber(f)?.d===1)
+ if(i<0)return null
+ const c=num(B('div',wayNumber(fs[i]),n))
+ if(c.d>=Math.abs(n.n))return null // kein gemeinsamer Teiler
+ const rest=fs.filter((_,j)=>j!==i)
+ const top=!rest.length?N(c.n):c.n===1?fromFactors(rest):c.n===-1?neg(fromFactors(rest)):fromFactors([N(c.n),...rest])
+ return B('div',top,c.d===1?x.b:B('mul',N(c.d),x.b))
 }
 
 // Vorzeichen und Quadrat einer Konstanten: damit bleibt der Vergleich auch mit sqrt(6) exakt
@@ -2967,15 +3004,18 @@ function wayBox(b){
  const q=b.assignment,task=wayTask(q.way)
  if(!task)return '<div class="hint way-box"><b>'+esc(q.title??'')+'</b>'+wayFold('Hilfe',q.help??'')+'</div>'
  const button=(label,fn,id)=>'<button type="button" onclick="'+fn+'('+esc(JSON.stringify(String(id)))+')">'+label+'</button>'
- return '<div class="hint way-box"><b>'+esc(task.title)+'</b><p>'+esc(task.prompt)+'</p>'+
+ const search=task.format==='fehlersuche' // auf dem Blatt ist der Fehler schon gefunden
+ return '<div class="hint way-box"><b>'+esc(task.title)+'</b><p>'+esc(search?'Rechne von hier aus richtig weiter.':task.prompt)+'</p>'+
   (task.domain?'<p>Bedingung: '+esc(task.domain)+'</p>':'')+
   (task.locked?'<p class="way-lock">Gesperrt: '+wayLockName[task.locked]+'</p>'+(task.lockNote?'<p>'+esc(task.lockNote)+'</p>':''):'')+
   '<span class="pill">'+esc(wayStatus(task))+'</span>'+
-  wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1]))+
+  (search?'':wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1])))+
   '<div class="inline way-actions">'+button('Neu beginnen','wayRestart',b.id)+(task.format==='zwei-wege'&&wayEntry(task.id).ways.length?'<button type="button" onclick="wayOpen(\''+esc(task.id)+'\')">Wege ansehen</button>':'')+'</div></div>'
 }
 const wayBlockHTML=blockHTML
-blockHTML=function(b){const h=wayBlockHTML(b);return b.assignment?.way?h.replace('</article>',()=>wayBox(b)+'</article>'):h}
+// Die Zeilenknöpfe bleiben beisammen, wenn sie am Handy unter die Formel rutschen
+const wayTools=/<button type="button" class="connector10"[\s\S]*?class="stepmenu"[\s\S]*?<\/button>/g
+blockHTML=function(b){const h=wayBlockHTML(b);return b.assignment?.way?h.replace(wayTools,m=>'<span class="way-tools">'+m+'</span>').replace('</article>',()=>wayBox(b)+'</article>'):h}
 // Übersicht und Fenster
 const wayFormatName={'zwei-wege':'Zwei Wege',einschraenkung:'Mit Einschränkung',fehlersuche:'Fehlersuche'}
 const wayFilter={grade:'',topic:''}
@@ -2986,7 +3026,7 @@ const wayFold=(name,text,more='')=>'<details><summary>'+name+'</summary><p>'+esc
 function wayCard(task){
  const id=wayId(task),actions=task.format==='fehlersuche'?wayCall('Rechnung prüfen','wayOpen',id):
   wayCall('Auf dem Blatt rechnen','wayStart',id)+(task.format==='zwei-wege'&&wayEntry(task.id).ways.length?wayCall('Wege ansehen','wayOpen',id):'')
- return '<article class="tile way-card"><div class="inline"><span class="pill">'+wayFormatName[task.format]+'</span><span class="pill">Klasse '+task.grade+'</span><span class="pill way-state">'+esc(wayStatus(task))+'</span></div>'+
+ return '<article class="tile way-card"><div class="inline"><span class="pill">'+wayFormatName[task.format]+'</span><span class="pill">Klasse '+task.grade+'</span><span class="pill way-state" id="way-state-'+esc(task.id)+'">'+esc(wayStatus(task))+'</span></div>'+
   '<h3>'+esc(task.title)+'</h3><p>'+esc(task.prompt)+'</p><div class="formulaPreview way-start">'+formula(parse(task.start),false)+'</div><div class="inline way-actions">'+actions+'</div></article>'
 }
 function waysPage(){
@@ -3006,7 +3046,7 @@ function wayShow(key,value){
 routes5.ways=waysPage
 // Gespeicherte Wege nebeneinander; ein fehlender Weg bleibt als leerer Rahmen
 function wayCompare(task){
- const line=l=>{try{return '<div class="way-line">'+formula(l.e,false)+(l.why&&!['Start','Rechenoperation ausführen'].includes(l.why)?'<small>'+esc(l.why)+'</small>':'')+'</div>'}catch{return '<p>Diese Zeile lässt sich nicht anzeigen.</p>'}}
+ const line=l=>{try{return '<div class="way-line">'+formula(l.e,false)+(l.why&&!['Start','Rechenoperation ausführen'].includes(l.why)?'<small>'+esc(l.why.replace(/-(?=[\da-z(√])/g,'−'))+'</small>':'')+'</div>'}catch{return '<p>Diese Zeile lässt sich nicht anzeigen.</p>'}}
  const ways=wayEntry(task.id).ways
  const columns=[0,1].map(i=>'<section class="way-col'+(ways[i]?'':' way-empty')+'"><h3>Weg '+(i+1)+'</h3>'+(ways[i]?'<div class="formulaPreview">'+ways[i].lines.map(line).join('')+'</div>':'<p>Hier erscheint dein '+(i?'zweiter':'erster')+' Weg.</p>')+'</section>').join('')
  openModal('Wege: '+task.title,task.prompt,'<div class="way-compare">'+columns+'</div><div class="inline way-actions">'+wayCall('Auf dem Blatt rechnen','wayStart',wayId(task),' class="primary"')+'</div>',null)
@@ -3014,7 +3054,7 @@ function wayCompare(task){
 // Fehlersuche: falsche Zeile antippen. Erklärung und Weiterrechnen stehen erst nach dem Fund im Dokument.
 function wayLines(task,found){
  return task.lines.map((text,i)=>{
-  const e=parse(text),wrong=found&&i===task.wrongIndex,name=(i?'Zeile '+i:'Aufgabe')+': '+str(e)+(wrong?', hier steckt der Fehler':'')
+  const e=parse(text),wrong=found&&i===task.wrongIndex,name=(i?'Zeile '+i:'Aufgabe')+': '+str(e).replace(/-/g,'−')+(wrong?', hier steckt der Fehler':'')
   return '<li>'+wayCall(formula(e,false)+(wrong?'<span class="way-mark">Hier steckt der Fehler</span>':''),'wayPick',wayId(task)+','+i,' class="way-pick'+(wrong?' way-wrong':'')+'" aria-label="'+esc(name)+'"'+(found?' aria-disabled="true"':''))+'</li>'
  }).join('')
 }
@@ -3023,13 +3063,16 @@ function wayReview(task){
  const found=wayEntry(task.id).found
  openModal(task.title,task.prompt,(task.domain?'<p>Bedingung: '+esc(task.domain)+'</p>':'')+
   '<ol class="way-lines" id="wayLines">'+wayLines(task,found)+'</ol><p id="wayFeedback" aria-live="polite"></p><div id="wayResult" aria-live="polite">'+(found?wayFound(task):'')+'</div>'+
-  (found?'':wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1]))),null)
+  (found?'':'<div id="wayHints">'+wayFold('Hilfe 1',task.hints[0],wayFold('Hilfe 2',task.hints[1]))+'</div>'),null)
 }
 function wayPick(id,index){
  const task=wayTask(id);if(task?.format!=='fehlersuche'||wayEntry(id).found)return
  if(index!==task.wrongIndex){$('#wayFeedback').textContent=index?'Diese Zeile folgt richtig aus der vorigen.':'Das ist die Aufgabenstellung. Suche in den Zeilen darunter.';return}
  wayUpdate(id,x=>{x.found=true})
  $('#wayFeedback').textContent='';$('#wayLines').innerHTML=wayLines(task,true);$('#wayResult').innerHTML=wayFound(task)
+ const hints=$('#wayHints'),state=$('#way-state-'+id)
+ if(hints)hints.innerHTML=''
+ if(state)state.textContent=wayStatus(task) // die Karte hinter dem Fenster
  $('#wayContinue')?.focus?.()
 }
 function wayContinue(id){
@@ -3133,4 +3176,16 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 #modal:has(.way-compare,.way-lines) .modalfoot{position:sticky;bottom:0;margin:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:#fff}
 #modal summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer}
 @media print{.way-box .way-actions,.way-page button,.way-filter{display:none!important}}
+.way-tools{display:contents}
+/* Am Handy zeigt ein Rechenwege-Block jede Zeile ganz: Knöpfe rutschen unter die Formel, zur Not bricht sie am Gleichheitszeichen um. */
+@media screen and (max-width:540px){
+.board6 .board .block.math:has(.way-box){width:calc(100vw - 42px)}
+.board6 .board .block.math:has(.way-box) .step{flex-wrap:wrap}
+.board6 .board .block.math .way-tools{display:flex;align-items:center;margin-left:auto}
+.board6 .board .block.math:has(.way-box) .stepbody{flex:1 1 auto;min-width:0}
+.board6 .board .block.math:has(.way-box) .stepbody .formula{width:max-content;min-width:0;max-width:100%;flex-wrap:wrap;font-size:22px;gap:3px}
+.board6 .board .block.math:has(.way-box) .stepbody :is(.side,.node){max-width:100%;flex-wrap:wrap}
+.board6 .board .block.math:has(.way-box) .steplabel{width:0;min-width:100%}
+}
+@media screen and (max-width:359px){.board6 .board .block.math:has(.way-box) .stepbody .formula{font-size:20px}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

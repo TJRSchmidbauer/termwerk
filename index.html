@@ -3498,6 +3498,256 @@ window.addEventListener('hashchange',()=>{
  go('shared')
 })
 
+// Beamer-Ansicht: bis zu vier Rechenwege groß nebeneinander. Liest Blatt und Speicher nur.
+const beamMax=4
+let beam=null // die offene Ansicht
+const beamReadable=steps=>{try{for(const s of steps){safe(s.e);formula(s.e,false)}return steps.length>0}catch{return false}}
+function beamSources(){
+ const sheet=state.blocks.filter(b=>b.kind==='math'&&b.steps?.length&&beamReadable(b.steps))
+  .map((b,i)=>({key:'b:'+b.id,title:String(b.assignment?.title??b.share?.title??'Rechnung '+(i+1)),steps:b.steps,task:b.assignment?.way}))
+ const saved=wayTasks.flatMap(q=>wayEntry(q.id).ways.slice(0,2).map((w,i)=>({key:'s:'+q.id+':'+i,title:q.title+', Weg '+(i+1),steps:w.lines,task:q.id})))
+  .filter(w=>beamReadable(w.steps))
+ return {sheet,saved}
+}
+// Gelöste Wege aus einem Link; andere Einträge zählen hier nicht
+function beamLinked(string){
+ const ways=shareDecode(string).filter(q=>q.k==='r').map(q=>({title:q.t||'Gelöster Weg',steps:shareBlocksFor(q)[0].steps})).filter(w=>beamReadable(w.steps))
+ if(!ways.length)throw Error('In diesem Link steckt kein Rechenweg.')
+ return ways
+}
+// Die Startzeile, wenn alle Wege gleich beginnen, sonst null
+function beamStart(ways){
+ const first=ways[0]?.steps[0]
+ return first&&ways.every(w=>formula(w.steps[0].e,false)===formula(first.e,false))?first:null
+}
+// Was der QR-Code teilt: die gemeinsame Ausgangsaufgabe
+function beamItem(ways){
+ const start=beamStart(ways);if(!start)return null
+ const task=wayTask(ways[0].task)
+ if(task&&ways.every(w=>w.task===task.id)&&formula(parse(task.start),false)===formula(start.e,false))return {k:'w',id:task.id}
+ try{return {k:'a',t:'',p:'',s:[shareExpr(start.e)],h:''}}catch{return null}
+}
+// Schulschreibweise statt Eingabezeichen
+const beamText=text=>text.replace(/sqrt\(/g,'√(').replace(/\^(\d)/g,(_,d)=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace(/\*/g,'·').replace(/(?<![A-Za-zÄÖÜäöüß]{2})-(?=[\da-z(√])|(?<= )-(?= )/g,'−')
+// Die üblichen Begründungen entfallen
+function beamWhy(step,i){
+ let why=String(step.why??'')
+ if(why==='Start'||i&&why==='Rechenoperation ausführen')why=''
+ if(step.warning&&!why.includes('nicht'))why+=' (nicht geprüft)'
+ return beamText(why.trim())
+}
+// Befehl auf beiden Seiten, der von Zeile s zu Zeile t führt
+function beamCommand(s,t){
+ try{const c=readCommand9(s,t);return c?commandText9(c):''}catch{return ''}
+}
+// Zeile samt Befehl auf beiden Seiten, wie im Heft
+const beamBar=cmd=>cmd?'<span class="bar9" title="Auf beiden Seiten"><b aria-hidden="true">|</b>'+esc(beamText(cmd))+'</span>':''
+const beamRow=(e,cmd='')=>'<div class="row9">'+formula(e,false)+beamBar(cmd)+'</div>'
+const beamLine=(html,key,marked)=>'<button type="button" class="beam-line" data-line="'+key+'" aria-pressed="'+marked+'">'+html+'</button>'
+// Nur die ersten shown Zeilen entstehen überhaupt. from=1: die Startzeile steht gemeinsam oben.
+function beamRows(way,from,shown,marks,reasons){
+ const steps=way.steps
+ let out=''
+ const first=from&&shown>1?beamCommand(steps[0],steps[1]):''
+ if(first)out+='<div class="row9 beam-cmd">'+beamBar(first)+'</div>'
+ for(let i=from;i<shown;i++){
+  // Der Befehl rechts gehört zur nächsten Zeile und erscheint erst mit ihr
+  const why=reasons?beamWhy(steps[i],i):''
+  out+=beamLine(beamRow(steps[i].e,i+1<shown?beamCommand(steps[i],steps[i+1]):'')+(why?'<small class="beam-why">'+esc(why)+'</small>':''),i,marks.has(i))
+ }
+ return out
+}
+
+const beamButton=(act,label,more='')=>'<button type="button" data-beam="'+act+'"'+more+'>'+label+'</button>'
+const beamFind=s=>beam.d.querySelector(s)
+const beamLists=()=>[...beam.d.querySelectorAll('.beam-lines')]
+
+function beamOpen(ids){
+ const focused=document.activeElement,menu=$('#pop6')?.dataset.menu
+ remove6()
+ if($('#modal').open)closeModal()
+ beam?.end()
+ const d=document.createElement('dialog')
+ d.id='beam';d.setAttribute('aria-label','Beamer')
+ const session={d,picked:[],linked:[],labels:{},full:false}
+ session.end=()=>{
+  if(beam!==session)return
+  beam=null;window.removeEventListener('resize',beamResize)
+  if(session.full&&document.fullscreenElement)document.exitFullscreen?.()
+  d.remove()
+  const header=menu&&$('header button[aria-label="'+(menu==='file'?'Datei':'Lernen')+'"]')
+  ;(header||(focused?.isConnected?focused:null))?.focus?.()
+ }
+ beam=session
+ d.onclose=session.end
+ d.onkeydown=beamKey
+ d.onclick=beamClick
+ document.body.append(d);d.showModal()
+ window.addEventListener('resize',beamResize)
+ const sheet=ids?.length?beamSources().sheet:[]
+ const wanted=(ids??[]).map(id=>sheet.find(w=>w.key==='b:'+id)).filter(Boolean).slice(0,beamMax)
+ if(wanted.length){session.picked=wanted.map(w=>w.key);beamShow()}else beamChoose()
+}
+const beamClose=()=>beam?.end()
+const beamAll=()=>{const {sheet,saved}=beamSources();return [...sheet,...saved,...beam.linked]}
+
+// Auswahl
+function beamPick(way){
+ const first=way.steps[1]?beamCommand(way.steps[0],way.steps[1]):''
+ return '<label class="tile beam-pick"><input type="checkbox" value="'+esc(way.key)+'"'+(beam.picked.includes(way.key)?' checked':'')+'><span><b>'+esc(way.title)+'</b>'+formula(way.steps[0].e,false)+
+  '<small>'+(way.steps.length===1?'1 Zeile':way.steps.length+' Zeilen')+(first?', zuerst '+esc(beamText(first)):'')+'</small></span></label>'
+}
+function beamChoose(){
+ const d=beam.d,{sheet,saved}=beamSources()
+ const keys=[...sheet,...saved,...beam.linked].map(w=>w.key)
+ beam.picked=beam.picked.filter(k=>keys.includes(k));beam.ways=null
+ d.className='beam-choose';d.removeAttribute('style')
+ const group=(title,ways,empty='')=>ways.length||empty?'<fieldset><legend>'+title+'</legend>'+(ways.length?ways.map(beamPick).join(''):'<p>'+empty+'</p>')+'</fieldset>':''
+ d.innerHTML='<div class="beam-setup"><h2 tabindex="-1">Beamer</h2><p>Wähle 1 bis 4 Rechenwege. Sie stehen groß nebeneinander und du deckst sie Zeile für Zeile auf.</p>'+
+  group('Vom Blatt',sheet,'Auf dem Blatt ist noch keine Rechnung.')+group('Gespeicherte Rechenwege',saved)+group('Aus einem Link',beam.linked)+
+  '<form class="beam-link"><label for="beamLink">Link einfügen</label><div class="inline"><input type="text" id="beamLink" autocomplete="off" spellcheck="false"><button type="submit">Hinzufügen</button></div></form>'+
+  '<div class="beam-foot"><p id="beamSaid" aria-live="polite"></p><div class="inline">'+beamButton('show','Anzeigen',' class="primary"')+beamButton('close','Schließen')+'</div></div></div>'
+ d.querySelectorAll('.beam-pick input').forEach(box=>box.onchange=()=>{
+  const say=beamFind('#beamSaid');say.textContent=''
+  if(!box.checked)beam.picked=beam.picked.filter(k=>k!==box.value)
+  else if(beam.picked.length<beamMax)beam.picked.push(box.value)
+  else{box.checked=false;say.textContent='Höchstens 4 Wege. Nimm zuerst einen Haken weg.'}
+ })
+ beamFind('form').onsubmit=e=>{
+  e.preventDefault()
+  const field=beamFind('#beamLink')
+  let ways
+  try{ways=beamLinked(field.value)}catch(error){beamFind('#beamSaid').textContent=error.message;return}
+  let left=0
+  for(const way of ways){
+   way.key='l:'+beam.linked.length;beam.linked.push(way)
+   if(beam.picked.length<beamMax)beam.picked.push(way.key);else left++
+  }
+  beamChoose()
+  beamFind('#beamSaid').textContent=(ways.length===1?'1 Weg':ways.length+' Wege')+' hinzugefügt.'+(left?' Höchstens 4 Wege sind ausgewählt.':'')
+  beamFind('#beamLink').focus()
+ }
+ d.scrollTop=0
+ beamFind('h2').focus()
+}
+
+// Anzeige
+function beamShow(){
+ const all=beamAll(),ways=beam.picked.map(k=>all.find(w=>w.key===k)).filter(Boolean)
+ if(!ways.length){beamFind('#beamSaid').textContent='Wähle mindestens einen Weg.';return}
+ const d=beam.d,start=beamStart(ways)
+ Object.assign(beam,{ways,start,from:start?1:0,shown:ways.map(()=>1),marks:ways.map(()=>new Set()),startMarked:false,reasons:true,item:beamItem(ways)})
+ d.className='';d.style.setProperty('--cols',ways.length)
+ const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled!==false
+ d.innerHTML='<div class="beam-top">'+beamButton('all','Alles zeigen')+beamButton('none','Alles verdecken')+beamButton('why','Begründungen',' aria-pressed="true"')+
+  (beam.item?beamButton('qr','QR-Code'):'')+(canFill?beamButton('full','Vollbild'):'')+beamButton('choose','Auswahl')+beamButton('close','Schließen')+'</div>'+
+  '<div class="beam-nav">'+beamButton('back','Zurück')+beamButton('forward','Weiter')+'</div>'+
+  '<div class="beam-stage" tabindex="-1">'+(start?'<div class="beam-common">'+beamLine(beamRow(start.e),'start',false)+'</div>':'')+
+  '<div class="beam-cols">'+ways.map((w,i)=>'<section class="beam-col" aria-label="'+esc(beamName(i))+'"><input type="text" class="beam-label" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Bezeichnung von Spalte '+(i+1)+'" value="'+esc(beamName(i))+'">'+
+   '<div class="beam-lines"></div>'+beamButton('next','Nächste Zeile',' data-col="'+i+'"')+'</section>').join('')+'</div></div>'+
+  '<p class="beam-said" aria-live="polite"></p>'
+ d.querySelectorAll('.beam-label').forEach((field,i)=>{
+  field.oninput=()=>{beam.labels[beam.ways[i].key]=field.value;field.parentElement.setAttribute('aria-label',beamName(i))}
+  field.onchange=()=>{field.value=beamName(i)}
+  field.onkeydown=e=>{if(e.key==='Enter')beamFind('.beam-stage').focus()}
+ })
+ beamFit()
+ beamFind('.beam-stage').focus()
+}
+const beamName=i=>beam.labels[beam.ways[i].key]?.trim()||'Weg '+'ABCD'[i]
+function beamPaint(){
+ // ein neu geschriebenes Element darf den Fokus nicht verlieren
+ const lists=beamLists(),focused=document.activeElement,col=lists.findIndex(l=>l.contains(focused)),line=focused?.dataset?.line
+ lists.forEach((list,i)=>{
+  const way=beam.ways[i],top=list.scrollTop,done=beam.shown[i]>=way.steps.length
+  list.innerHTML=beamRows(way,beam.from,beam.shown[i],beam.marks[i],beam.reasons)||(way.steps.length===1?'<p>Dieser Weg hat nur diese Zeile.</p>':'')
+  list.scrollTop=top
+  const next=beam.d.querySelector('[data-col="'+i+'"]')
+  next.textContent=done?'Weg vollständig':'Nächste Zeile';next.setAttribute('aria-disabled',done)
+ })
+ if(col>=0)(lists[col].querySelector('[data-line="'+line+'"]')??beamFind('.beam-stage')).focus()
+}
+// Größte Schrift, bei der alle vollständigen Wege ohne Scrollen passen, mindestens 24 px.
+// Gemessen wird mit allen Zeilen; danach bleiben nur die aufgedeckten im Dokument.
+function beamFit(){
+ const d=beam.d,stage=beamFind('.beam-stage'),lists=beamLists()
+ const stacked=matchMedia('(max-width:699px)').matches,flow=stacked||matchMedia('(max-height:500px)').matches
+ lists.forEach((list,i)=>list.innerHTML=beamRows(beam.ways[i],beam.from,beam.ways[i].steps.length,beam.marks[i],beam.reasons))
+ const boxes=[...lists,stage]
+ const fits=px=>{
+  d.style.setProperty('--beam',px+'px')
+  return boxes.every(e=>e.scrollWidth<=e.clientWidth+1&&(flow||e.scrollHeight<=e.clientHeight+1))
+ }
+ const search=()=>{
+  let low=24,high=stacked?36:128
+  if(!fits(low))return false
+  while(low<high){const mid=Math.ceil((low+high)/2);if(fits(mid))low=mid;else high=mid-1}
+  return fits(low)
+ }
+ d.classList.remove('beam-wrap')
+ // erst dann umbrechen; untereinander bleibt es dann beim Mindestmaß, sonst zerfallen die Zeilen
+ if(!search()){d.classList.add('beam-wrap');if(flow||!search())fits(24)}
+ beamPaint()
+}
+const beamResize=()=>{if(beam?.ways)beamFit()}
+// Deckt in den genannten Spalten eine Zeile auf (1) oder zu (-1)
+function beamStep(by,columns=beam.ways.map((_,i)=>i)){
+ const changed=columns.filter(i=>{
+  const n=Math.min(beam.ways[i].steps.length,Math.max(1,beam.shown[i]+by))
+  return n!==beam.shown[i]&&(beam.shown[i]=n,true)
+ })
+ beamPaint()
+ if(by>0&&(columns.length===1||!matchMedia('(max-width:699px)').matches))
+  for(const i of changed)[...beamLists()[i].querySelectorAll('.beam-line')].at(-1)?.scrollIntoView({block:'nearest'})
+ beamSay(changed)
+}
+function beamSay(columns){
+ beamFind('.beam-said').textContent=columns.map(i=>beamName(i)+': '+beam.shown[i]+' von '+beam.ways[i].steps.length+' Zeilen').join(', ')
+}
+function beamClick(e){
+ const button=e.target.closest('button');if(!button)return
+ if(button.classList.contains('beam-line')){
+  const key=button.dataset.line,column=button.closest('.beam-col')
+  let on
+  if(key==='start')on=beam.startMarked=!beam.startMarked
+  else{const marks=beam.marks[[...beam.d.querySelectorAll('.beam-col')].indexOf(column)],i=+key;on=!marks.has(i);marks[on?'add':'delete'](i)}
+  button.setAttribute('aria-pressed',on)
+ }
+ const act=button.dataset.beam
+ // Nach Maus oder Finger gehören Leertaste und Pfeile wieder dem Aufdecken
+ if(e.detail&&beam.ways&&act!=='choose'&&act!=='close')beamFind('.beam-stage').focus({preventScroll:true})
+ if(act==='close')beamClose()
+ else if(act==='show')beamShow()
+ else if(act==='choose')beamChoose()
+ else if(act==='forward')beamStep(1)
+ else if(act==='back')beamStep(-1)
+ else if(act==='next')beamStep(1,[+button.dataset.col])
+ else if(act==='all'||act==='none'){beam.shown=beam.ways.map(w=>act==='all'?w.steps.length:1);beamPaint();beamSay(beam.ways.map((_,i)=>i))}
+ else if(act==='why'){beam.reasons=!beam.reasons;button.setAttribute('aria-pressed',beam.reasons);beamFit()}
+ else if(act==='qr')shareOpen([beam.item],'Aufgabe teilen')
+ else if(act==='full'){
+  if(document.fullscreenElement)document.exitFullscreen?.()
+  else{beam.full=true;document.documentElement.requestFullscreen()?.catch?.(()=>{})}
+ }
+}
+function beamKey(e){
+ e.stopPropagation() // die Tasten des Blatts ruhen
+ if(!beam.ways||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return
+ // Auf einem Knopf drückt die Leertaste den Knopf
+ if(e.key===' '&&e.target.closest('button'))return
+ // Hoch und Runter gehören dem Scrollen, wenn es etwas zu scrollen gibt
+ const scrolls=[beam.d,...beam.d.querySelectorAll('.beam-lines')].some(x=>x.scrollHeight>x.clientHeight+1)
+ const by={' ':1,ArrowRight:1,ArrowLeft:-1,...(!scrolls&&{ArrowDown:1,ArrowUp:-1})}[e.key]
+ if(!by)return
+ e.preventDefault();beamStep(by)
+}
+menus9.nav.Unterricht.push(['Beamer','beam'])
+menus9.file.Ansicht.push(['Beamer','beamOpen()'])
+const beamGo=go
+go=function(v){return v==='beam'?beamOpen():beamGo(v)}
+// Ein neuer Link soll nicht unter dem Beamer liegen bleiben
+window.addEventListener('hashchange',e=>{if(/#t\d+=/.test(e?.newURL??''))beamClose()})
+
 render();save();
 </script><style id="identity11">
 @media screen{
@@ -3622,4 +3872,60 @@ body>header,body.board6>header{background:#f4ede3;box-shadow:0 2px 0 #e2d6c9;bor
 .share-box{width:0;min-width:100%;white-space:normal;overflow-wrap:anywhere}
 .share-box summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer}
 @media print{.share-btn{display:none!important}}
+/* Beamer */
+#beam{width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100vh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#fffcf8;overflow:hidden}
+#beam[open]{display:grid;grid-template:"top nav" auto "stage stage" minmax(0,1fr) / minmax(0,1fr) auto}
+#beam button{order:0;min-height:44px;min-width:44px}
+#beam.beam-choose[open]{display:block;overflow:auto}
+.beam-setup{max-width:760px;margin:0 auto;padding:16px 12px 0}
+.beam-setup fieldset{border:0;padding:0;margin:12px 0;min-width:0}
+.beam-setup legend{font-weight:700;padding:0}
+.beam-pick{display:flex;gap:12px;align-items:center;margin:6px 0;cursor:pointer}
+.beam-pick input{width:24px;height:24px;flex:none}
+.beam-pick>span{min-width:0;overflow-wrap:anywhere}
+.beam-pick small{display:block;color:var(--muted)}
+#beam .beam-pick .formula{font-size:21px;gap:4px;pointer-events:none}
+#beam .beam-pick :is(.formula,.side,.node){flex-wrap:wrap;min-width:0;max-width:100%}
+.beam-link input{flex:1 1 220px;min-width:0;font-size:16px}
+#beam .beam-link input{width:auto}
+.beam-foot{position:sticky;bottom:0;background:#fffcf8;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.beam-foot p{margin:0 0 6px}
+.beam-top,.beam-nav{display:flex;flex-wrap:wrap;gap:6px;align-content:center;padding:8px}
+.beam-top{grid-area:top}
+.beam-nav{grid-area:nav}
+.beam-nav button{min-width:130px!important;font-size:20px}
+.beam-stage{grid-area:stage;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;padding:0 8px 8px;overflow:auto}
+.beam-stage:focus{outline:none}
+.beam-common{align-self:center;max-width:100%}
+.beam-cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px}
+.beam-col{display:flex;flex-direction:column;gap:4px;min-height:0;min-width:0;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff}
+#beam .beam-label{font-size:clamp(20px,calc(var(--beam)*.7),34px);font-weight:700;text-align:center;padding:4px;min-height:44px;flex:none}
+.beam-lines{flex:1;min-height:0;overflow:auto}
+#beam .beam-line{display:block;width:100%;padding:0 4px;border:3px solid transparent;border-radius:10px;background:none;box-shadow:none;color:var(--ink);text-align:left}
+#beam .beam-common .beam-line{padding:0 16px}
+#beam .beam-line :is(.formula,.side){min-height:0;line-height:1.25}
+#beam .beam-line .side{padding:0 1px}
+#beam .beam-line[aria-pressed=true]{border-color:#A0502C;background:#FBE3D1}
+#beam .beam-line .row9{gap:2px .5em;font-size:var(--beam)}
+#beam .beam-line .formula{font-size:var(--beam);gap:.15em;flex-wrap:nowrap;pointer-events:none}
+#beam .beam-line :is(.side,.node){flex-wrap:nowrap}
+#beam .bar9{font-size:max(24px,calc(var(--beam)*.8));pointer-events:none}
+.beam-cmd{padding:0 8px}
+.beam-why{display:block;font-size:max(24px,calc(var(--beam)*.5));line-height:1.2;color:var(--muted);overflow-wrap:anywhere}
+#beam.beam-wrap .beam-line :is(.formula,.side,.node){flex-wrap:wrap;min-width:0;max-width:100%}
+.beam-col [aria-disabled=true]{color:var(--muted);cursor:default}
+.beam-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+@media (max-width:699px),(max-height:500px){
+#beam[open]{display:block;overflow:auto}
+.beam-stage{overflow:visible}
+.beam-cols{grid-template-rows:none}
+.beam-lines{flex:none;overflow:auto hidden}
+.beam-nav{position:sticky;top:0;z-index:1;background:#fffcf8}
+.beam-nav button{flex:1}
+}
+@media (max-width:699px){
+.beam-cols{grid-template-columns:minmax(0,1fr)}
+.beam-why{font-size:18px}
+}
+@media print{#beam{display:none!important}}
 </style><style>@media print{header,.tools,.panel,.bar,.stepmenu,.blockhead button{display:none!important}.shell{display:block}.viewport{height:auto;overflow:visible;background:none!important}.board{width:100%!important;height:auto!important;zoom:1!important;display:flex;flex-direction:column;gap:12px}.block{position:relative;left:auto!important;top:auto!important;break-inside:avoid;box-shadow:none}.drawing{display:none}}</style></body></html>

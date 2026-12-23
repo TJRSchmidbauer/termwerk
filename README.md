@@ -154,6 +154,10 @@ Fehlermeldungen und Verbesserungsvorschläge sind willkommen. Bei einem Fehler b
 
 Konzeption, didaktische Vorgaben und praktische Erprobung stammen von Tobias Schmidbauer. Die technische Umsetzung, Überarbeitung, Dokumentation und Teile der Testentwicklung entstanden mit Unterstützung generativer KI (ChatGPT/Codex und KI-Agenten). Die Anwendung selbst benötigt zur Laufzeit keine generative KI und keinen KI-Dienst. KI-generierter Code und didaktische Inhalte können Fehler enthalten; Hinweise und fachliche Prüfungen sind ausdrücklich erwünscht.
 
+## Verwandte Programme
+
+Das Prinzip, Terme direkt zu bewegen, ist auch aus Programmen wie Graspable Math und Algebra Touch bekannt. Termwerk ist ein unabhängiges Projekt und steht in keiner Verbindung zu ihnen.
+
 ## Lizenz
 
 Der ursprüngliche Programmcode und die Projektdokumentation stehen unter der [MIT-Lizenz](LICENSE). Eine Nutzung, Veränderung und Weitergabe ist unter deren Bedingungen möglich.

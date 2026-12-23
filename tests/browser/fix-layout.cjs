@@ -276,6 +276,22 @@ checks.kontrast=async browser=>{
  await page.done()
 }
 
+checks.nachbarn=async browser=>{
+ for(const width of [375,390,430]){
+  const page=await open(browser,width,800,true)
+  for(const src of ['x^2+3x=10','(x+1)^2+4=8']){
+   await sheet(page,src)
+   const hidden=await page.evaluate(()=>{const all=[...document.querySelectorAll('.step.current .stepbody .node')],n=all.reduce((a,b)=>b.getBoundingClientRect().right>a.getBoundingClientRect().right?b:a),r=n.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit&&(hit===n||n.contains(hit))?'':'rechtes Ende bei '+Math.round(r.right)+' px verdeckt von '+(hit?hit.className:'nichts')})
+   assert.equal(hidden,'',width+' px: '+src)
+  }
+  await page.done()
+ }
+ const page=await open(browser,1280,800)
+ await sheet(page,'x^2+3=12')
+ const covered=await page.evaluate(()=>{const op=document.querySelector('.step.current .op'),r=op.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width*.2,r.top+r.height/2);return !op.contains(hit)&&hit!==op?hit.outerHTML.slice(0,80):''})
+ assert.equal(covered,'','Hochzahl verdeckt das Rechenzeichen')
+ await page.done()
+}
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

@@ -1788,6 +1788,7 @@ function rail9(d){
     Sie wächst nach unten, weil die Zeile oben abschneidet. */
  .current .exp .node:not(:has(.node)){position:relative}
  .current .exp .node:not(:has(.node))::after{content:"";position:absolute;left:-3px;top:-2px;width:max(100%,28px);height:max(100%,36px)}
+ .current .op{position:relative;z-index:1}
  `;document.head.append(css)
 }
 const previousDrop9=tryDrop
@@ -5488,7 +5489,7 @@ function pmFormula(name){
  .viewpage button{min-width:44px;min-height:44px}
  .viewpage input:not([type=checkbox]):not([type=radio]),.viewpage select{min-height:44px}
 }
-@media screen and (pointer:coarse) and (max-width:374px){.board6 .board .block.math .step.current{flex-wrap:wrap;justify-content:flex-end}.board6 .board .block.math .step.current .stepbody{flex:1 0 100%}}`;document.head.append(css)}
+@media screen and (pointer:coarse) and (max-width:480px){.board6 .board .block.math .step.current{flex-wrap:wrap;justify-content:flex-end}.board6 .board .block.math .step.current .stepbody{flex:1 0 100%}}`;document.head.append(css)}
 // Überschriftenebenen ohne Sprünge: nur die angesagte Ebene (aria-level) ändert sich, das Aussehen bleibt.
 function kbLevels(){
  const open=[]

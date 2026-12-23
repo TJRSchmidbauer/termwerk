@@ -21,7 +21,8 @@ Termwerk verbindet das Rechnen wie auf einem Schulheft mit einer frei gestaltbar
 |---|---|
 | ![Textaufgabe in fünf Stufen](docs/images/textstufen.png) **Vom Text zur Gleichung** in fünf Stufen | ![Beamer-Ansicht mit zwei Wegen](docs/images/beamer.png) **Beamer:** Rechenwege vergleichen |
 | ![Rechenweg als QR-Code](docs/images/qr.png) **Teilen** per QR-Code und Link | ![Übersicht der Rechenwege](docs/images/rechenwege.png) **Rechenwege:** zwei Wege, Einschränkung, Fehlersuche |
-| ![Arbeitsblatt erstellen](docs/images/arbeitsblatt.png) **Arbeitsblätter** mit Musterlösung | ![Aufgabensammlung](docs/images/sammlung.png) **Aufgabensammlung** nach Jahrgang und Lernbereich |
+| ![Arbeitsblatt erstellen](docs/images/arbeitsblatt.png) **Arbeitsblätter** mit Musterlösung | ![Aufgabensammlung](docs/images/sammlung.png) **Aufgabensammlung** in drei Stufen ★ bis ★★★ |
+| ![Falsche Antwort mit Erklärung](docs/images/fehler.png) **Typische Fehler** werden erklärt | ![Seite Lehrplan](docs/images/lehrplan.png) **Lehrplan:** alles zu einem Lernbereich |
 
 ## Schnellstart
 
@@ -102,9 +103,11 @@ Installation und Betrieb ohne Netz setzen https voraus (oder `localhost`). Wer M
 - Termumformungen, lineare Gleichungen und Gleichungssysteme (Einsetzungs-, Gleichsetzungs- und Additionsverfahren), Brüche, Potenzen und Wurzeln.
 - Funktionsgraphen, ausgewählte algebraische und funktionale Lernbereiche sowie Formeln und physikalische Anwendungsaufgaben.
 - Aufgabensammlung mit Themen, Jahrgangsbezug, Anforderungsbereichen, gestuften Hilfen und Lösungen; Schwerpunkt Jahrgangsstufen 7–9.
+- Aufgaben in drei Stufen (★ bis ★★★) mit „Schwerer“ und „Leichter“ sowie Erklärungen zu typischen Fehlern bei Termen, linearen Gleichungen und Ungleichungen.
+- Lehrplanseite: alle Inhalte nach Jahrgang und Lernbereich.
 - Regelkarten, Übungsangebote, Rechenwege (verschiedene Lösungswege, Einschränkungen, Fehlersuche) und lokale Lernspuren.
 - Werkzeuge für Lehrkräfte: eigene Aufgaben, Import/Export und Druck.
-- Finger-, Stift- und Mausbedienung; alternative Zielauswahl durch Antippen.
+- Finger-, Stift- und Mausbedienung; alternative Zielauswahl durch Antippen; Rechnen und Umstellen auch mit der Tastatur.
 
 Die Aufgaben orientieren sich an [LehrplanPLUS Bayern](https://www.lehrplanplus.bayern.de/). Die Zuordnung zu Lernbereichen und Anforderungsbereichen ist ein didaktischer Vorschlag, keine amtliche Freigabe und kein vollständiger Lehrplanersatz.
 

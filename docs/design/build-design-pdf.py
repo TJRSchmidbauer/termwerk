@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:9.3pt;margin:3mm 0 5mm}
 th{background:#2E2A28;color:#FBF4EC;text-align:left;padding:5px 7px}td{padding:5px 7px;border-bottom:1px solid #d9d0c4;vertical-align:top}tr{break-inside:avoid}
 aside{border-left:4px solid #E8836B;padding:1mm 0 1mm 5mm;margin:4mm 0;break-inside:avoid}aside p{margin:0}
 figure{margin:4mm 0 5mm;text-align:center;break-inside:avoid}figure img{max-width:100%;max-height:92mm;border:1px solid #d9d0c4;border-radius:8px}
-figure.hoch img{max-height:72mm}figcaption{font-size:8.5pt;color:#6a625b;margin-top:2mm}
+figure.hoch img{max-height:52mm}figcaption{font-size:8.5pt;color:#6a625b;margin-top:2mm}
 ul li input{margin-right:2mm}
 .back{margin-top:14mm;border-top:3px solid #F6B48F;padding-top:4mm;font-size:9pt;color:#6a625b}
 '''

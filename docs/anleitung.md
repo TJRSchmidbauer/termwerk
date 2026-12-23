@@ -45,7 +45,7 @@ In der oberen Leiste liegen die Werkzeuge **Ziehen**, **Schreiben**, **Verbinden
 |---|---|
 | Lernen → Üben | Aufgaben, Weiterüben, Rechenwege, Textaufgaben |
 | Lernen → Entdecken | Modelle, Verstehen, Lernkarten, Formeln, Physik, Binome |
-| Lernen → Unterricht | Lehrkraft, Arbeitsblatt, Aufgabe öffnen, Beamer |
+| Lernen → Unterricht | Lehrkraft, Arbeitsblatt, Aufgabe öffnen, Beamer, Lehrplan |
 | Datei → Blatt | Neues Blatt, Umbenennen, Öffnen, Speichern, Drucken |
 | Datei → Ansicht | Vergrößern, Verkleinern, Zur Rechnung, Fokus, Vollbild, Beamer |
 | Datei → Hilfe | Bedienung, Einstellungen, App und Sicherung |
@@ -72,6 +72,8 @@ Auf dem Handy rücken die Werkzeuge in eine zweite Zeile:
 | Einkreisen (Werkzeug Auswahl) | Mehrere Summanden oder Faktoren als Gruppe wählen. |
 | Werkzeug Schreiben | Mit dem Stift schreiben, den Erkennungsvorschlag prüfen und übernehmen. |
 
+**Mit der Tastatur.** Die Tabulatortaste führt zur aktuellen Rechnung. Pfeil links und rechts wechseln die Stelle, Pfeil hoch wählt die größere Einheit, Enter wirkt wie Antippen. Am Griff verschieben die Pfeiltasten die Rechnung.
+
 Das Menü **⋯** am Ende einer Rechenzeile führt zu dieser Zeile zurück oder teilt den Weg.
 
 > **Hinweis.** Nicht jede Geste ist mathematisch zulässig. Termwerk weist ungültige Schritte zurück und lässt längere, richtige Wege zu.
@@ -83,6 +85,18 @@ Das Menü **⋯** am Ende einer Rechenzeile führt zu dieser Zeile zurück oder 
 **Lernen → Üben → Aufgaben** enthält Aufgaben mit Jahrgang, Lernbereich, Anforderungsbereich, gestuften Hilfen und Lösungen. Schwerpunkt sind die Jahrgangsstufen 7 bis 9. Jede Aufgabe lässt sich auf das Blatt legen.
 
 ![Die Aufgabensammlung](images/sammlung.png)
+
+**Drei Stufen.** Jede Aufgabe trägt ★, ★★ oder ★★★. Die Sterne entsprechen dem Anforderungsbereich I bis III, und man kann danach filtern.
+
+- Nach einer richtigen Antwort bietet **Schwerer** eine Aufgabe desselben Themas auf der nächsten Stufe an.
+- Nach zwei falschen Antworten öffnet sich der erste Hinweis, und **Leichter** führt eine Stufe zurück, sofern es eine gibt.
+- Die ★★★-Aufgaben haben kein Eingabefeld; sie werden mit der Musterlösung verglichen.
+
+### Typische Fehler
+
+Bei einigen häufigen Fehlern erklärt Termwerk, **was passiert ist** und **warum das nicht gilt**, mit einer Zahlenprobe. Das betrifft Terme, lineare Gleichungen und Ungleichungen: etwa eine Minusklammer mit falschem Vorzeichen, eine binomische Formel ohne Mittelglied oder ungleichartige Summanden, die zusammengefasst wurden. Die Erklärung beschreibt, wie das falsche Ergebnis entstehen kann. Ist die Ursache nicht eindeutig, nennt Termwerk keine.
+
+![Eine falsche Antwort mit Erklärung](images/fehler.png)
 
 **Weiterüben** stellt eine gemischte Auswahl zusammen, die sich an den bisherigen Lernspuren auf dem Gerät orientiert.
 
@@ -97,6 +111,12 @@ Das Menü **⋯** am Ende einer Rechenzeile führt zu dieser Zeile zurück oder 
 ![Übersicht der Rechenwege](images/rechenwege.png)
 
 ![Eine Aufgabe mit zwei Wegen](images/rechenweg.png)
+
+### Lehrplan
+
+**Lernen → Unterricht → Lehrplan** zeigt zu einem Jahrgang oder Lernbereich (zum Beispiel M7 3) alles auf einen Blick: Aufgabensammlung, Rechenwege, Textaufgaben und Lernkarten, jeweils zum direkten Öffnen.
+
+![Die Seite Lehrplan](images/lehrplan.png)
 
 ## 6 Textaufgaben: vom Text zur Gleichung
 
@@ -208,6 +228,8 @@ Nach dem ersten Besuch läuft Termwerk auch ohne Netz. Gibt es eine neue Fassung
 
 ## Anhang B: Annahmen und offene Punkte
 
+- Die verbesserte Handschrifterkennung ist nur mit künstlich erzeugten Strichen gemessen, nicht mit Schülerschriften.
+- Sehr lange Gleichungen können auf schmalen Handys noch über den Rand ragen.
 - Die Bedienung wurde im Browser Chromium mit automatisierten Tests und Bildschirmfotos geprüft.
 - Installation, Kamera-Scan, Beamer und die aktuelle Oberfläche auf einem echten iPad sind noch nicht auf realer Hardware erprobt.
 - Die Zuordnung zu Lernbereichen des [LehrplanPLUS](https://www.lehrplanplus.bayern.de/) und zu Anforderungsbereichen ist ein didaktischer Vorschlag, keine amtliche Freigabe.

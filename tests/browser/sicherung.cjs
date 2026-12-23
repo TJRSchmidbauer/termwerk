@@ -50,6 +50,50 @@ const rich=()=>{
 // Kennungen werden beim Laden neu vergeben, leere Verbindungslisten ergänzt (wie bei „Öffnen“)
 const ohneIds=o=>JSON.parse(JSON.stringify(o,(k,v)=>k==='id'||k==='links10'&&!v.length?undefined:v))
 
+// Lädt ein Fenster eine Sicherung, hört das andere sofort auf zu speichern
+async function twoTabs(browser){
+ const s=await session(browser,SIZES[0]),{page,context}=s
+ await page.evaluate(()=>{state.title='Neu gesichert';save()})
+ const file=await page.evaluate(()=>backupMake().text)
+ await page.evaluate(()=>{state.title='Alt';save()})
+ const two=await context.newPage(),errors=[];two.on('pageerror',e=>errors.push(e.message));await two.goto(url)
+ const halt=two.getByText('In einem anderen Fenster wurde eine Sicherung geladen. Lade diese Seite neu, damit nichts überschrieben wird.')
+ // normale Änderungen in zwei Fenstern wie bisher
+ await two.evaluate(()=>{state.title='Alt';save()});await page.evaluate(()=>save());await page.waitForTimeout(200)
+ assert.equal(await halt.count(),0)
+ await s.menu();await s.load(file);await s.press('Alles ersetzen');await s.press('Jetzt ersetzen')
+ await halt.waitFor()
+ const stored=()=>page.evaluate(()=>[localStorage.getItem('termwerk-v1'),localStorage.getItem('termwerk-rechenwege-v1'),localStorage.getItem('termwerk-text-v1')])
+ const loaded=await stored()
+ await two.evaluate(()=>{state.title='Überschreiben';save();wayUpdate('eq-zwei-wege-klammer',x=>{x.found=true});txtUpdate(txtTasks[0].id,x=>{x.marks=[0]})})
+ assert.deepEqual(await stored(),loaded)
+ await two.keyboard.press('Escape');await two.keyboard.press('Escape');await two.waitForTimeout(300);assert(await halt.isVisible(),'bleibt stehen')
+ if(process.env.SHOTS)for(const [n,width,height] of [['1280',1280,800],['390',390,844],['320',320,568]]){await two.setViewportSize({width,height});await two.screenshot({path:path.join(process.env.SHOTS,'anderes-fenster-'+n+'.png')})}
+ await two.getByRole('button',{name:'Neu laden'}).click();await two.waitForFunction(()=>typeof state!=='undefined'&&state.title==='Neu gesichert')
+ assert.deepEqual(await stored(),loaded);assert.equal(await halt.count(),0)
+ await two.evaluate(()=>{state.title='Geht wieder';save()});assert((await stored())[0].includes('Geht wieder'))
+ // Zurücknehmen warnt das andere Fenster genauso; ein frisches Fenster ist nie betroffen
+ await s.press('Rückgängig machen');await s.press('Jetzt zurückholen');await halt.waitFor()
+ const three=await context.newPage();await three.goto(url);await three.evaluate(()=>{state.title='Frisch';save()})
+ assert.equal(await three.getByRole('button',{name:'Neu laden'}).count(),0);assert((await stored())[0].includes('Frisch'))
+ assert.deepEqual([...s.errors,...errors],[]);await context.close()
+}
+// „Datei → Öffnen“ prüft so streng wie „Sicherung laden“
+async function openStrict(browser){
+ const s=await session(browser,SIZES[0]),{page}=s
+ const good=await page.evaluate(()=>JSON.stringify(state))
+ const open=async body=>{const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.evaluate(()=>importBoard())]);await chooser.setFiles({name:'Termwerk-Blatt.json',mimeType:'application/json',buffer:Buffer.from(body)});await page.waitForTimeout(200)}
+ for(const change of [x=>x.blocks[0].steps[0].e.l={t:'n',n:'<img src=x onerror="window.boese=1">',d:1},x=>x.ink=[{color:'rot"',points:[]}],x=>x.blocks[0].x='1']){
+  const x=JSON.parse(good);change(x);s.dialogs.length=0
+  await open(JSON.stringify(x));assert.deepEqual(s.dialogs,[],'keine Rückfrage');assert.equal(await page.evaluate(()=>JSON.stringify(state)),good)
+  assert((await page.locator('#toast').textContent()).includes('Nichts wurde geändert'))
+ }
+ const x=JSON.parse(good);x.settings.zoom='"><img src=x onerror="window.boese=1">';x.title='Geöffnet'
+ await open(JSON.stringify(x));await page.waitForFunction(()=>state.title==='Geöffnet')
+ assert.equal(await page.evaluate(()=>state.settings.zoom),1);assert.equal(await page.evaluate(()=>window.boese),undefined)
+ assert.deepEqual(s.errors,[]);await s.context.close()
+}
+
 async function main(){
  const browser=await chromium.launch()
  try{
@@ -78,8 +122,16 @@ async function main(){
   await s.load(file)
   const preview=await page.locator('#backupPreview').textContent()
   assert.match(preview,/Sicherung vom \d\d\.\d\d\.\d{4}/);assert(preview.includes('Rechnungen'));assert(preview.includes('1 gelöste Aufgabe'))
+  assert(preview.includes('Ist eine Aufgabe in der Datei weiter, gilt der Stand aus der Datei.'))
   await s.fits('Vorschau');await s.shot('vorschau')
+  const other=await disk()
   await s.press('Fortschritt ergänzen')
+  // zurücknehmen, mit dem eigenen Fenster statt der Abfrage des Browsers
+  s.dialogs.length=0;await s.press('Rückgängig machen');await s.shot('zurueck')
+  await s.press('Jetzt zurückholen');assert.deepEqual(s.dialogs,[])
+  const strip=o=>{const x=JSON.parse(o);delete x['termwerk-sicherung-geladen'];return x}
+  assert.deepEqual(strip(await disk()),strip(other));assert.equal(await page.evaluate(()=>state.custom.length),0)
+  await s.load(file);await s.press('Fortschritt ergänzen')
   assert.deepEqual(await page.evaluate(()=>[state.title,state.blocks.length,state.custom.length,state.records.length,wayEntry('eq-zwei-wege-klammer').solved,txtEntry(txtTasks[0].id).step]),['Anderes',1,1,1,true,2])
   assert((await s.said()).includes('ergänzt'))
 
@@ -93,7 +145,7 @@ async function main(){
   await s.press('Zum Blatt');assert.equal(await page.locator('.board .block').count(),before.blocks.length)
   assert.deepEqual(ohneIds((await page.evaluate(()=>state)).blocks.map(b=>b.steps?.map(t=>t.e))),ohneIds(before.blocks.map(b=>b.steps?.map(t=>t.e))))
   // Nach Neuladen derselbe Stand, nichts Altes dazwischen
-  await s.menu();await s.press('Rückgängig machen')
+  await s.menu();await s.press('Rückgängig machen');await s.press('Jetzt zurückholen')
   assert.equal(await page.evaluate(()=>state.title),'Anderes');assert.equal(await page.evaluate(()=>state.blocks.length),1)
   await s.load(file);await s.press('Alles ersetzen');await s.press('Jetzt ersetzen');await page.reload()
   assert.equal(await page.evaluate(()=>state.title),'Mein Blatt')
@@ -131,6 +183,7 @@ async function main(){
    await s.press('Alles ersetzen');await s.fits('Rückfrage');await s.press('Jetzt ersetzen');await s.fits('Ersetzt');await s.shot('ersetzt')
    assert.deepEqual(s.errors,[],size.name);await s.context.close()
   }
+  await twoTabs(browser);await openStrict(browser)
  }finally{await browser.close()}
 }
 main().then(()=>console.log('sicherung (Browser): PASS'),e=>{console.error(e);process.exit(1)})

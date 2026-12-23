@@ -28,4 +28,14 @@ for(const name of ['manifest.webmanifest',...m.icons.map(i=>i.src),'icons/apple-
 for(const url of [scope+'andere.html',scope+'unter/index.html','https://schule.example/','https://schule.example/andere/','https://fremd.example/mathe/'])assert(!handled(url,'navigate'),url)
 assert(!handled(scope+'daten.json'));assert(!handled(scope+'icons/anderes.png'));assert(!handled(scope,'navigate','POST'))
 let wait;handlers.activate({waitUntil:p=>wait=p})
-wait.then(()=>{assert.deepEqual(deleted,['termwerk-/mathe/-v0']);assert(own);console.log('pwa: PASS')})
+// Beim Einrichten muss das Manifest wirklich eines sein, auch wenn es als Text ankommt
+const install=manifest=>{const put=[];ctx.caches.open=async()=>({match:async()=>undefined,put:async u=>put.push(u)})
+ ctx.fetch=async url=>{const body=url===scope?'<title>Termwerk</title></html>':url.endsWith('manifest.webmanifest')?manifest:'PNG'
+  const res=new Response(body,{headers:{'Content-Type':url.endsWith('.png')?'image/png':'text/plain'}})
+  Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});return res}
+ let done;handlers.install({waitUntil:p=>done=p});return done.then(()=>put.length,()=>-1)}
+wait.then(async()=>{assert.deepEqual(deleted,['termwerk-/mathe/-v0']);assert(own)
+ assert.equal(await install('<!DOCTYPE html><title>Anmeldung</title>'),-1,'Anmeldeseite als Text')
+ assert.equal(await install('Bitte anmelden'),-1);assert.equal(await install('{"name":"Andere"}'),-1)
+ assert.equal(await install(fs.readFileSync('manifest.webmanifest','utf8')),6)
+ console.log('pwa: PASS')}).catch(e=>{console.error(e);process.exit(1)})

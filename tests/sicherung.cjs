@@ -10,7 +10,8 @@ const j=s=>JSON.parse(t(`JSON.stringify(${s})`))
 const read=text=>{ctx.text=text;return t('backupRead(text)')}
 const apply=(text,how)=>{ctx.text=text;ctx.how=how;return t('backupApply(backupRead(text),how)')}
 const make=()=>JSON.parse(t('backupMake().text'))
-const stored=()=>Object.fromEntries(disk)
+const markKey='termwerk-sicherung-geladen'
+const stored=()=>Object.fromEntries([...disk].filter(([k])=>k!==markKey)) // ohne die Marke für andere Tabs
 const wipe=()=>{disk.clear();quota=Infinity;blocked=false;t("state={title:'Meine Arbeitsfläche',blocks:[],settings:{...defaults},progress:{},ink:[]};undo=[];redo=[];wayMemory=null;txtMemory=null;save()")}
 
 // Ein Stand mit allem, was dazugehört
@@ -59,7 +60,9 @@ bad(f=>{f.rechenwege={v:1,tasks:[]}},'Wege')
 bad(f=>{f.textaufgaben=[1]},'Textaufgaben')
 bad(f=>JSON.stringify(f).replace('"explanations"','"__proto__"'),'__proto__')
 bad(f=>{f.blatt.blocks[0].assignment={title:'a',goal:5,help:'',allowed:[]}},'Aufgabe am Block')
-bad(()=>' '.repeat(21e6),'zu groß',/zu groß/)
+bad(()=>' '.repeat(61e6),'zu groß',/zu groß/)
+// eine große eigene Datei (viele Bilder) geht weiterhin auf
+{const big=structuredClone(file);for(let i=0;i<9;i++)big.blatt.blocks.push({id:'b'+i,kind:'image',x:0,y:0,src:'data:image/png;base64,'+'A'.repeat(2.7e6)});assert.equal(read(JSON.stringify(big)).info.rechnungen,2)}
 
 // Alles ersetzen: gleicher Stand, Rückgängig machen
 wipe();t("state.title='Gerät B';state.blocks=[mathblock('x+1=2')];save();txtUpdate(txtTasks[1].id,x=>{x.marks=[0]})")
@@ -118,4 +121,49 @@ const full=t('JSON.stringify(state.records)');apply(text,'merge');assert.equal(t
 fill();const old=t('JSON.stringify(state,null,2)')
 assert.equal(read(old).art,'blatt');assert.equal(read(old).x.blocks.length,5)
 assert.throws(()=>read('{"blocks":[{"kind":"math","x":0,"y":0}]}'))
+// Auch Ergänzen lässt sich zurücknehmen
+fill();const merged=JSON.stringify(make());wipe();t("state.title='vorher';state.blocks=[mathblock('x+1=2')];save();txtUpdate(txtTasks[1].id,x=>{x.marks=[0]})")
+const pre=stored(),preState=memory()
+assert.equal(apply(merged,'merge'),true);assert.equal(t('!!backupBefore'),true)
+assert.equal(t('backupRevert()'),true);assert.deepEqual(stored(),pre);assert.equal(memory(),preState)
+
+// Rechenwege: eigene Wege bleiben, solange Platz ist (zwei je Aufgabe)
+const way=k=>({kinds:[k],lines:[{e:JSON.parse(t("JSON.stringify(parse('x="+k.length+"'))")),why:k}]})
+const union=(mine,theirs)=>{wipe();ctx.mine=mine.map(way);t("wayUpdate('eq-zwei-wege-klammer',x=>{x.solved=true;x.ways=mine})")
+ const f=structuredClone(file);f.rechenwege.tasks['eq-zwei-wege-klammer']={solved:true,found:false,ways:theirs.map(way)}
+ assert.equal(apply(JSON.stringify(f),'merge'),true);const first=j("wayEntry('eq-zwei-wege-klammer').ways.map(w=>w.kinds[0])")
+ apply(JSON.stringify(f),'merge');assert.deepEqual(j("wayEntry('eq-zwei-wege-klammer').ways.map(w=>w.kinds[0])"),first,'zweimal');return first}
+assert.deepEqual(union(['B'],['A']),['B','A'])
+assert.deepEqual(union(['A'],['A']),['A'],'gleicher Anfang zählt nicht doppelt')
+assert.deepEqual(union(['B'],['A','C']),['A','C'],'kein Platz: der weitere Stand')
+assert.deepEqual(union(['B','C'],['A']),['B','C'])
+assert.deepEqual(union(['b','c'],['a','d','e']),['a','d','e'])
+
+// Speichern misslingt ab dem zweiten Schreiben dauerhaft: nichts wird gelöscht, die Seite behält den alten Stand
+for(const how of ['merge','replace']){
+ wipe();t("state.blocks=[mathblock('x+1=2')];save();wayUpdate('eq-zwei-wege-klammer',x=>{x.found=true});txtUpdate(txtTasks[1].id,x=>{x.marks=[0]})")
+ const keys=[...disk.keys()],state0=memory(),ways0=j('wayLoad()'),texts0=j('txtLoad()'),set=storage.setItem
+ let calls=0;storage.setItem=(k,v)=>{if(++calls>1)throw Error('QuotaExceededError');set(k,v)}
+ assert.equal(apply(text,how),false);storage.setItem=set
+ for(const k of keys)assert(disk.has(k),how+' gelöscht: '+k)
+ assert.equal(memory(),state0);assert.deepEqual(j('wayLoad()'),ways0);assert.deepEqual(j('txtLoad()'),texts0)
+ assert.equal(t('backupTorn'),true);assert.match(t('backupFailed()'),/nicht gespeichert.*Sicherung/s)
+ assert.equal(disk.has(markKey),false,'keine Meldung an andere Tabs')
+}
+wipe();quota=10;assert.equal(apply(text,'replace'),false);assert.equal(t('backupTorn'),false);assert.match(t('backupFailed()'),/wie vorher/);quota=Infinity
+
+// Anderes Fenster hat eine Sicherung geladen: dieser Tab schreibt nichts mehr
+wipe();assert.equal(disk.has(markKey),false);apply(text,'replace');const mark=disk.get(markKey);assert(mark)
+t('save()');assert.equal(t('!!backupHalted'),false,'der ladende Tab speichert weiter')
+disk.set(markKey,'anderes-fenster');const frozen=stored()
+t("state.title='alt';save();wayUpdate('eq-zwei-wege-klammer',x=>{x.found=true});txtUpdate(txtTasks[1].id,x=>{x.marks=[1]})")
+assert.deepEqual(stored(),frozen);assert.equal(t('backupHalted'),true);assert.equal(apply(text,'replace'),false);assert.deepEqual(stored(),frozen)
+// Ein frisch geöffneter Tab ist nicht betroffen
+const fresh={...ctx,window:{addEventListener(){}},backupMark:undefined,backupHalted:undefined};vm.createContext(fresh);vm.runInContext(script,fresh);vm.runInContext("state.title='neu';save()",fresh)
+assert.equal(JSON.parse(disk.get('termwerk-v1')).title,'neu')
+
+// „Öffnen“ nimmt nur geprüfte Blätter
+const odd=JSON.parse(old);odd.settings.zoom='"><img src=x onerror=alert(1)>'
+assert.equal(read(JSON.stringify(odd)).x.settings.zoom,1)
+odd.blocks[0].steps[0].e.l={t:'n',n:'<img src=x onerror=alert(1)>',d:1};assert.throws(()=>read(JSON.stringify(odd)))
 console.log('sicherung: PASS')

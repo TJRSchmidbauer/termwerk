@@ -57,10 +57,12 @@ Die installierte App hat auf iPad und iPhone einen eigenen Speicher. Wer schon i
 
 **Datei → Hilfe → App und Sicherung** speichert Blatt, eigene Aufgaben, Lernspuren, Rechenwege und Textaufgaben in einer Datei `Termwerk-Sicherung-JJJJ-MM-TT.json`. Beim Laden erscheint zuerst eine Vorschau:
 
-- **Fortschritt ergänzen:** Das Blatt bleibt. Je Aufgabe zählt der weitere Stand, eigene Aufgaben kommen ohne Doppelte dazu.
-- **Alles ersetzen:** Nach einer Rückfrage ist alles wie in der Datei. **Rückgängig machen** geht bis zum nächsten Laden.
+- **Fortschritt ergänzen:** Das Blatt bleibt. Je Aufgabe zählt der weitere Stand: Ist eine Aufgabe in der Datei weiter, gilt der Stand aus der Datei. Eigene Lösungswege bleiben dabei erhalten, solange Platz ist (zwei je Aufgabe). Eigene Aufgaben kommen ohne Doppelte dazu.
+- **Alles ersetzen:** Nach einer Rückfrage ist alles wie in der Datei.
 
-Blatt-Dateien aus **Datei → Speichern** werden erkannt und wie bisher geöffnet. Eine fehlerhafte Datei ändert nichts.
+Beides lässt sich mit **Rückgängig machen** zurücknehmen, bis die Seite neu geladen oder die nächste Datei geladen wird. Andere offene Fenster speichern nach dem Laden nichts mehr und bitten darum, neu zu laden.
+
+Blatt-Dateien aus **Datei → Speichern** werden erkannt und wie bisher geöffnet. **Datei → Öffnen** und **Sicherung laden** prüfen jede Datei gleich streng; eine fehlerhafte Datei ändert nichts.
 
 ## Selbst hosten
 

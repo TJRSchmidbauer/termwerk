@@ -4,7 +4,7 @@ const SCOPE=self.registration.scope
 const PREFIX='termwerk-'+new URL(SCOPE).pathname+'-v'
 const CACHE=PREFIX+VERSION
 const PAGE=SCOPE // die eine Seite, unter jeder Adresse dieselbe
-const FILES={'manifest.webmanifest':/^(?!text\/html)/,'icons/icon-192.png':/^image\/png/,'icons/icon-512.png':/^image\/png/,'icons/icon-maskable-512.png':/^image\/png/,'icons/apple-touch-icon.png':/^image\/png/}
+const FILES={'manifest.webmanifest':null,'icons/icon-192.png':/^image\/png/,'icons/icon-512.png':/^image\/png/,'icons/icon-maskable-512.png':/^image\/png/,'icons/apple-touch-icon.png':/^image\/png/}
 const MATCH={ignoreVary:true}
 const WAIT=3000
 
@@ -27,8 +27,15 @@ async function loadPage(cache){
 }
 async function loadFile(name,cache){
  const res=await load(SCOPE+name,cache)
- if(!FILES[name].test(res.headers.get('content-type')??''))throw Error('Falsche Art')
- return copy(await res.arrayBuffer(),res)
+ const kind=FILES[name]
+ if(kind){
+  if(!kind.test(res.headers.get('content-type')??''))throw Error('Falsche Art')
+  return copy(await res.arrayBuffer(),res)
+ }
+ // Manifest: die Angabe der Art reicht nicht, es muss das eigene sein
+ const text=await res.text(),manifest=JSON.parse(text)
+ if(manifest?.short_name!=='Termwerk'||typeof manifest.start_url!=='string'||!Array.isArray(manifest.icons)||!manifest.icons.length)throw Error('Kein Manifest von Termwerk')
+ return copy(text,res)
 }
 // Kennung aus Skript und Gestaltung. Die Seite bildet dieselbe (pwaSign).
 function sign(text){

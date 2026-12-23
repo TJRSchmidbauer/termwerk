@@ -329,7 +329,7 @@ function entry(title,desc,value,cb){openModal(title,desc,'<input type="text" id=
 function placement(){let vp=$('.viewport'),z=state.settings.zoom;let x=14,y=18,w=(vp?.clientWidth||innerWidth)/z;for(let b of state.blocks){let el=document.querySelector('[data-id="'+b.id+'"]');if(x+335>w){x=14;y+=210}if(b.x<x+330&&b.x+(el?.offsetWidth||340)>x&&b.y<y+190&&b.y+(el?.offsetHeight||180)>y){if(b.x+(el?.offsetWidth||340)+360<w)x=b.x+(el?.offsetWidth||340)+18;else{x=14;y=b.y+(el?.offsetHeight||180)+18}}}return {x,y}}
 function scrollActive(){document.querySelector('[data-id="'+active+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
 function addTerm(x,y){showPane(false);let pos=placement();entry('Neuen Ausdruck eingeben','Term, Gleichung oder Ungleichung','',s=>{let b=mathblock(s,x??pos.x,y??pos.y);checkpoint();state.blocks.push(b);active=b.id;selected=null;mode='math';render();save();scrollActive()})}
-function manualEdit(id){let b=find(id),e=last(b).e;entry('Rechenzeile bearbeiten','Äquivalenz wird für Polynome und konstante Nenner geprüft.',estr(e),s=>{let f=safe(parse(s));let ok=equivalent(e,f);if(!ok&&!state.settings.manual)throw Error(diagnose(e,f));change(b,f,ok?'Äquivalenz geprüft (manuelle Eingabe)':'Manuelle Änderung – nicht als äquivalent verifiziert',!ok)})}
+function manualEdit(id){let b=find(id),e=last(b).e;entry('Rechenzeile bearbeiten','Äquivalenz wird für Polynome und konstante Nenner geprüft.',estr(e),s=>{let f=safe(parse(s));let ok=equivalent(e,f);if(!ok&&!state.settings.manual)throw Error(diagnose(e,f));change(b,f,ok?'Äquivalenz geprüft (manuelle Eingabe)':'Manuelle Änderung – nicht als äquivalent verifiziert',!ok);const slip=!ok&&typicalError(e,f);if(slip){msg(slip,true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,12000)}})}
 function bothDialog(op){let b=find(active);if(!b||!last(b).e.r){msg('Wähle zuerst eine Gleichung oder Ungleichung.',true);return}entry('Beide Seiten '+({add:'addieren',sub:'subtrahieren',mul:'multiplizieren',div:'dividieren'}[op]),'Gib den Operanden ein, z. B. 4 oder -2.','',s=>{let e=parse(s);if(e.r)throw Error('Bitte nur einen Term eingeben.');both(b,op,e.l)})}
 function changeNumber(){let b=find(selected.id),a=get(last(b).e,selected.path);openModal('Zahl verändern','Dies verändert die Aufgabe und ist keine Äquivalenzumformung. Eine neue markierte Ausgangszeile wird erzeugt.','<input id="newnum" type="number" step="any" value="'+a.n/a.d+'">',()=>{let n=parse($('#newnum').value).l;if(!is(n,'n'))throw Error('Gib eine Zahl ein.');change(b,put(last(b).e,selected.path,n),'Aufgabenvariante – Zahl verändert',true);closeModal()})}
 function lineMenu(id,i){let b=find(id);openModal('Rechenzeile '+(i+1),'', '<div class="formulaPreview">'+formula(b.steps[i].e)+'</div><div class="inline">'+btn('Zu dieser Zeile zurück',"rewind('"+id+"',"+i+")")+'</div>',null)}
@@ -983,7 +983,8 @@ function bankCheck(id) {
           parts.some(p=>eq(p,expectedParts[0])) && parts.some(p=>eq(p,expectedParts[1]));
       }
     }
-    feedback.textContent = correct?'Richtig!':type==='term'?'Noch nicht richtig. Prüfe Vorzeichen und fasse gleichartige Summanden zusammen.':'Noch nicht richtig. Prüfe deinen Rechenweg oder öffne einen Hinweis.';
+    const slip = correct?null:bankSlip(bankItems[id],raw);
+    feedback.textContent = correct?'Richtig!':slip?'Noch nicht richtig. '+slip:type==='term'?'Noch nicht richtig. Prüfe Vorzeichen und fasse gleichartige Summanden zusammen.':'Noch nicht richtig. Prüfe deinen Rechenweg oder öffne einen Hinweis.';
     feedback.dataset.result = correct?'right':'retry';twLog(bankTopics[bankItems[id].topic][2],correct?0:1);
     bankAfter(id,correct,input);
   }catch(error){
@@ -1117,6 +1118,8 @@ renderPanel=function(){linkedPanel();let b=find(active);if(!selected||!b||b.kind
 function linkedInsert(id,path){attempt(()=>{tryDrop({...selected},{id,path,side:path[0]});scrollActive()})}
 
 function diagnose(a,b){
+const slip=typicalError(a,b)
+if(slip)return slip
 if(a.r&&b.r&&a.r===b.r&&(eq(a.l,b.l)!==eq(a.h,b.h))&&!equivalent({l:a.l},{l:b.l})!==!equivalent({l:a.h},{l:b.h}))return 'Prüfe, ob du auf beiden Seiten dieselbe Operation ausgeführt hast.'
 if(a.r&&flip(a.r)!==a.r&&equivalent(a,{...b,r:flip(b.r)}))return 'Bei einem negativen Faktor muss sich die Richtung des Vergleichs ändern.'
 for(let k of ['l','h']){let x=a[k],y=b[k];if(!x||!y)continue;if(is(x,'mul')&&expand(x))return 'Kontrolliere beim Ausmultiplizieren jeden Summanden und sein Vorzeichen.'
@@ -4979,6 +4982,235 @@ const levelStyle=document.createElement('style')
 levelStyle.textContent='.bank-stars{white-space:nowrap}.bank-task{scroll-margin-top:90px}.bank-next:empty{display:none}.bank-next button{min-height:44px}.plan-levels{display:block}.plan-levels span{display:inline-block;white-space:nowrap;margin-right:6px}'
 document.head.append(levelStyle)
 
+// Typische Fehler erklären: falsche Regeln auf den Ausgangsausdruck anwenden und mit der Antwort vergleichen.
+// Lieber keine Diagnose als eine falsche: Gleichwertiges, Mehrdeutiges und alles nicht exakt Prüfbare bleibt ohne Befund.
+const slipText={
+ minus:['man beim Minus vor der Klammer nicht jedes Vorzeichen umdreht','Ein Minus vor der Klammer gilt für jeden Summanden darin'],
+ first:['man nur den ersten Summanden der Klammer mit dem Faktor multipliziert','Der Faktor gehört zu jedem Summanden in der Klammer'],
+ binom:['man beim Quadrieren der Klammer das Mittelglied weglässt','Beim Quadrieren einer Summe oder Differenz gehört das Mittelglied 2ab dazu'],
+ unlike:['man ungleichartige Summanden zusammenfasst','Nur gleichartige Summanden lassen sich zusammenfassen'],
+ side:['man einen Summanden ohne Vorzeichenwechsel auf die andere Seite bringt','Wer einen Summanden auf die andere Seite bringt, muss dort die Gegenoperation rechnen'],
+ divide:['man nur einen Teil der Summanden dividiert','Beim Dividieren muss jeder Summand geteilt werden'],
+ flip:['man mit einer negativen Zahl multipliziert oder durch sie dividiert und das Zeichen stehen lässt','Bei einem negativen Faktor oder Teiler dreht sich das Ungleichheitszeichen um']
+}
+const slipSum=a=>['add','sub'].includes(un(a).t)
+const slipNum=(t,x,y)=>num(B(t,x,y))
+// Jede falsche Regel, die an dieser Stelle des Baums möglich ist
+function slipHere(a){
+ const out=[],add=(kind,tree)=>out.push({kind,tree})
+ const scaled=(k,ts,minus)=>fromTerms(ts.map((t,i)=>({a:k?B('mul',k,t.a):t.a,sg:minus&&!i?-t.sg:t.sg})))
+ if(a.t==='sub'){
+  const r=un(a.b)
+  if(slipSum(r))add('minus',B('add',a.a,scaled(null,terms(r),true)))
+  if(r.t==='mul'&&slipSum(r.b)&&!slipSum(r.a))add('minus',B('add',a.a,scaled(r.a,terms(un(r.b)),true)))
+ }
+ if(a.t==='neg'&&slipSum(a.a))add('minus',scaled(null,terms(un(a.a)),true))
+ if(a.t==='mul'){
+  for(const [k,g] of [[a.a,a.b],[a.b,a.a]]){
+   if(!slipSum(g)||slipSum(k))continue
+   const ts=terms(un(g)),first=fromTerms([{a:B('mul',k,ts[0].a),sg:ts[0].sg},...ts.slice(1)]),n=num(k)
+   add('first',first)
+   // −2(x−3) → −2x−6
+   if(n&&n.n<0)add('minus',fromTerms(ts.map((t,i)=>({a:B('mul',i?neg(n):n,t.a),sg:t.sg}))))
+  }
+ }
+ if(a.t==='pow'&&slipSum(a.a)&&num(a.b)?.n===2&&num(a.b).d===1){
+  const ts=terms(un(a.a))
+  if(ts.length===2){
+   const q=ts.map(t=>B('pow',U('group',t.a),N(2)))
+   for(const sg of new Set([1,ts[0].sg*ts[1].sg]))add('binom',B('add',q[0],sg>0?q[1]:neg(q[1])))
+  }
+ }
+ if(a.t==='div'&&slipSum(a.a)&&num(a.b)){
+  const ts=terms(un(a.a))
+  ts.forEach((_,i)=>add('divide',fromTerms(ts.map((t,j)=>({a:i===j?B('div',t.a,a.b):t.a,sg:t.sg})))))
+ }
+ return out
+}
+// Fehler an genau einer Stelle, dazu je Art an allen Stellen zugleich
+function slipTrees(tree){
+ const single=a=>{
+  if(!a)return []
+  const out=slipHere(a)
+  for(const key of ['a','b'])if(a[key]&&typeof a[key]==='object')for(const m of single(a[key]))out.push({kind:m.kind,tree:{...a,[key]:m.tree}})
+  return out
+ }
+ const every=(a,kind)=>{
+  const copy={...a}
+  for(const key of ['a','b'])if(a[key]&&typeof a[key]==='object')copy[key]=every(a[key],kind)
+  return slipHere(copy).find(m=>m.kind===kind)?.tree??copy
+ }
+ const out=single(tree)
+ for(const kind of new Set(out.map(m=>m.kind)))out.push({kind,tree:every(tree,kind)})
+ return out
+}
+// Alle falschen Polynome zu einem Term
+function slipPolys(tree){
+ const out=[]
+ for(const m of slipTrees(tree)){const p=poly(m.tree);if(p)out.push({kind:m.kind,p})}
+ const whole=poly(tree);if(!whole)return out
+ const merge=(x,y)=>{
+  const [k,c]=x,[l,d]=y,sum=slipNum('add',c,d)
+  if(!sum.n)return
+  let key=null
+  if(k!==l&&(!k||!l)&&(k+l).length===1)key=k+l
+  else if(k.length===1&&l.length===1&&k!==l)key=[k,l].sort().join('')
+  else if(k&&l&&k!==l&&[...k+l].every(v=>v===k[0])&&Math.min(k.length,l.length)===1)key=k+l
+  if(key===null)return
+  const p=padd(whole,scale({[k]:c},N(-1))),q=padd(p,scale({[l]:d},N(-1)))
+  out.push({kind:'unlike',p:padd(q,{[key]:sum})})
+ }
+ const pairs=list=>list.forEach((x,i)=>list.slice(i+1).forEach(y=>merge(x,y)))
+ pairs(Object.entries(whole))
+ // auch vor dem Zusammenfassen: 3x+4+2x
+ pairs(terms(un(tree)).map(t=>Object.entries(scale(poly(t.a),N(t.sg))??{})).filter(e=>e.length===1).map(e=>e[0]))
+ return out
+}
+// Lineare Gleichung oder Ungleichung nach der Variablen aufgelöst
+function slipSolve(l,h,r){
+ const d=padd(l,scale(h,N(-1))),keys=d&&Object.keys(d).filter(k=>k)
+ if(!keys||keys.length!==1||keys[0].length!==1)return null
+ const v=keys[0],c=d[v]
+ return {v,r:c.n<0?flip(r):r,x:slipNum('div',neg(d['']??N(0)),c)}
+}
+function slipValue(tree,values){
+ const set=a=>a.t==='v'?values[a.v]:{...a,...(a.a&&{a:set(a.a)}),...(a.b&&{b:set(a.b)})}
+ try{return num(set(tree))}catch{return null}
+}
+const slipShow=n=>{
+ let s=n.d===1?String(Math.abs(n.n)):10**6%n.d===0?String(Math.abs(n.n)/n.d).replace('.',','):Math.abs(n.n)+'/'+n.d
+ return (n.n<0?'−':'')+s
+}
+const slipHolds=(a,r,b)=>{const d=a.n*b.d-b.n*a.d;return r==='='?d===0:r==='≠'?d!==0:r==='<'?d<0:r==='>'?d>0:r==='≤'?d<=0:d>=0}
+function slipTermProbe(a,p){
+ const names=[...new Set(Object.keys({...poly(a),...p}).join(''))].sort()
+ for(const start of [2,3,5,1,4,7]){
+  const values=Object.fromEntries(names.map((v,i)=>[v,N(start+i)]))
+  const before=slipValue(a,values)
+  let after=N(0)
+  for(const [key,c] of Object.entries(p))after=slipNum('add',after,[...key].reduce((n,v)=>slipNum('mul',n,values[v]),c))
+  if(before&&!eq(before,after)){
+   const at=names.map(v=>v+' = '+slipShow(values[v])).join(' und ')
+   return (at?'für '+at+' ':'')+'hat der Ausgangsterm den Wert '+slipShow(before)+', deiner aber '+slipShow(after)
+  }
+ }
+ return null
+}
+// Zahlenprobe: eine Zahl, die genau eine der beiden Zeilen erfüllt
+function slipProbe(a,b,v,first){
+ const sa=slipSolve(poly(a.l),poly(a.h),a.r),sb=slipSolve(poly(b.l),poly(b.h),b.r)
+ const points=[]
+ for(const s of [b.r==='='?sb:sa,sa,sb])if(s){
+  if(a.r==='=')points.push(s.x)
+  else points.push(slipNum('sub',s.x,N(1)),slipNum('add',s.x,N(1)),s.x)
+ }
+ points.push(N(0),N(1),N(10),N(-10))
+ const name='die vorige '+(a.r==='='?'Gleichung':'Ungleichung')
+ for(const x of points){
+  const [al,ah,bl,bh]=[a.l,a.h,b.l,b.h].map(t=>slipValue(t,{[v]:x}))
+  if(!al||!ah||!bl||!bh)continue
+  const inA=slipHolds(al,a.r,ah),inB=slipHolds(bl,b.r,bh)
+  if(inA===inB)continue
+  const sides=' (links '+slipShow(al)+', rechts '+slipShow(ah)+')'
+  if(first){ // nur das Ergebnis liegt vor: es wird in die Aufgabe eingesetzt
+   const at=v+' = '+slipShow(x),task=a.r==='='?'Gleichung':'Ungleichung'
+   if(a.r==='=')return inA?null:at+' eingesetzt ergibt links '+slipShow(al)+', rechts '+slipShow(ah)+', die Gleichung ist also nicht erfüllt'
+   return inA?at+' erfüllt die Ungleichung'+sides+', gehört aber nicht zu deiner Lösung':at+' gehört zu deiner Lösung, erfüllt die '+task+' aber nicht'+sides
+  }
+  return v+' = '+slipShow(x)+(inA?' erfüllt '+name+sides+', deine '+(b.r==='='?'Gleichung':'Ungleichung')+' aber nicht':' erfüllt deine '+(b.r==='='?'Gleichung':'Ungleichung')+', '+name+sides+' aber nicht')
+ }
+ return null
+}
+// a: Ausgangszeile, b: falsche Antwort. answer: nur das Ergebnis wurde verlangt, a ist die Aufgabe.
+function typicalError(a,b,answer=false){
+ try{return slipFind(a,b,answer)}catch{return null}
+}
+function slipFind(a,b,answer){
+ if(!a||!b||!a.r!==!b.r||equivalent(a,b))return null
+ const say=(kinds,probe)=>{
+  if(kinds.size!==1||!probe)return null
+  const [what,why]=slipText[[...kinds][0]]
+  return (answer?'Was passiert ist: Deine Antwort entsteht, wenn ':'Was passiert ist: Deine Zeile entsteht, wenn ')+what+'. Warum das nicht gilt: '+why+' – '+probe+'.'
+ }
+ // Ein einziger Summand um höchstens 1 daneben ist eher ein Rechenfehler
+ const nearly=(p,q)=>{const d=Object.values(padd(p,scale(q,N(-1))));return d.length===1&&Math.abs(d[0].n)<=d[0].d}
+ if(!a.r){
+  const got=poly(b.l),right=poly(a.l)
+  if(!got||!right||peq(got,right)||nearly(got,right))return null
+  return say(new Set(slipPolys(a.l).filter(c=>peq(c.p,got)).map(c=>c.kind)),slipTermProbe(a.l,got))
+ }
+ const L=poly(a.l),H=poly(a.h),l=poly(b.l),h=poly(b.h)
+ if(!L||!H||!l||!h)return null
+ const diff=padd(l,scale(h,N(-1))),base=padd(L,scale(H,N(-1)))
+ const right=slipSolve(L,H,a.r),got=slipSolve(l,h,b.r)
+ if(right&&got&&right.v===got.v&&right.r===got.r&&eq(right.x,got.x))return null
+ const list=[]
+ for(const c of slipPolys(a.l))list.push({kind:c.kind,l:c.p,h:H})
+ for(const c of slipPolys(a.h))list.push({kind:c.kind,l:L,h:c.p})
+ for(const kind of new Set(list.map(c=>c.kind))){ // derselbe Fehler auf beiden Seiten
+  const x=slipPolys(a.l).filter(c=>c.kind===kind),y=slipPolys(a.h).filter(c=>c.kind===kind)
+  for(const p of x)for(const q of y)list.push({kind,l:p.p,h:q.p})
+ }
+ const move=(from,to,m,swap)=>{if(Object.keys(from).length<2)return // eine Seite ganz leerzuräumen ist kein typischer Schritt
+  const x=padd(from,scale(m,N(-1))),y=padd(to,m);list.push({kind:'side',l:swap?y:x,h:swap?x:y})}
+ for(const [from,to,tree,swap] of [[L,H,a.l,false],[H,L,a.h,true]]){
+  for(const [k,c] of Object.entries(from))move(from,to,{[k]:c},swap)
+  for(const t of terms(un(tree))){const m=scale(poly(t.a),N(t.sg));if(m&&Object.keys(m).length===1)move(from,to,m,swap)}
+ }
+ // ax+b=c: nur einen Teil durch a geteilt
+ for(const [p,q,swap] of [[L,H,false],[H,L,true]]){
+  const keys=Object.keys(p),v=keys.find(k=>k.length===1)
+  if(keys.length!==2||!v||!p['']||Object.keys(q).some(k=>k))continue
+  const k=p[v],c=q['']??N(0)
+  if(one(k))continue
+  for(const [b0,c0] of [[p[''],slipNum('div',c,k)],[slipNum('div',p[''],k),c]]){
+   const x=clean({[v]:N(1),'':b0}),y=clean({'':c0})
+   list.push({kind:'divide',l:swap?y:x,h:swap?x:y,r:k.n<0?flip(a.r):a.r})
+  }
+ }
+ const v=got?.v??right?.v??'x'
+ const solved=got&&(answer||is(un(b.l),'v')&&Object.keys(h).every(k=>!k))
+ const literals=[];const collect=t=>{if(!t)return;if(t.t==='n')literals.push(Math.abs(t.n/t.d));collect(t.a);collect(t.b)};collect(a.l);collect(a.h)
+ // Ein nacktes Ergebnis kann viele Ursachen haben: naheliegende Zufallstreffer auslassen
+ const vague=()=>{
+  const w=got.x.n/got.x.d,s=right?right.x.n/right.x.d:NaN
+  return !w||w===-s||Math.abs(w-s)<=1||literals.includes(Math.abs(w))
+ }
+ const kinds=new Set()
+ for(const c of list){
+  const d=padd(c.l,scale(c.h,N(-1))),r=c.r??a.r
+  if(peq(d,base)&&r===a.r)continue
+  if(solved){
+   const s=slipSolve(c.l,c.h,r)
+   if(s&&s.v===got.v&&s.r===got.r&&eq(s.x,got.x)&&!vague())kinds.add(c.kind)
+  }else if(Object.keys(diff).length&&(peq(diff,d)&&b.r===r||peq(diff,scale(d,N(-1)))&&b.r===flip(r)))kinds.add(c.kind)
+ }
+ // Zeichen nicht umgedreht
+ if(flip(a.r)!==a.r&&right){
+  const side=(p)=>Object.keys(p).some(k=>k)
+  if(solved){
+   if(!side(H)&&L[right.v]?.n<0&&got.v===right.v&&got.r===flip(right.r)&&eq(got.x,right.x))kinds.add('flip')
+  }else if(b.r===a.r&&side(L)===side(l)&&side(H)===side(h)&&!(eq(a.l,b.h)||eq(a.h,b.l))){
+   const k=diff[right.v]&&slipNum('div',diff[right.v],base[right.v])
+   if(k&&k.n<0&&peq(scale(base,k),diff))kinds.add('flip')
+  }
+ }
+ return say(kinds,slipProbe(a,b,v,answer))
+}
+// Sammlung: nur Aufgaben, deren Ausdruck auf der Karte steht
+function bankSlip(item,raw){
+ const [type]=item.check
+ if(!['terms','eq','inequality'].includes(item.topic)||!['term','number','relation'].includes(type)||item.starts.length!==1)return null
+ try{
+  const start=parse(item.starts[0])
+  let got=safe(parse(raw))
+  if(type==='number'){
+   const value=!got.r&&num(got.l);if(!value||!start.r)return null
+   got={r:'=',l:V('x'),h:value}
+  }
+  return typicalError(start,got,true)
+ }catch{return null}
+}
 render();save();
 </script><style id="identity11">
 @media screen{

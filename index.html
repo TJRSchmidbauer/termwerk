@@ -5400,6 +5400,16 @@ function pmFormula(name){
  .viewpage input:not([type=checkbox]):not([type=radio]),.viewpage select{min-height:44px}
 }
 @media screen and (pointer:coarse) and (max-width:374px){.board6 .board .block.math .step.current{flex-wrap:wrap;justify-content:flex-end}.board6 .board .block.math .step.current .stepbody{flex:1 0 100%}}`;document.head.append(css)}
+// Überschriftenebenen ohne Sprünge: nur die angesagte Ebene (aria-level) ändert sich, das Aussehen bleibt.
+function kbLevels(){
+ const open=[]
+ for(const h of $('#root').querySelectorAll('h1,h2,h3,h4,h5,h6')){
+  const tag=+h.tagName[1];while(open.length&&open.at(-1)[0]>=tag)open.pop()
+  const level=(open.at(-1)?.[1]??0)+1;open.push([tag,level])
+  if(level!==tag)h.setAttribute('aria-level',level);else h.removeAttribute('aria-level')
+ }
+}
+if(typeof MutationObserver==='function')new MutationObserver(kbLevels).observe($('#root'),{childList:true,subtree:true})
 render();save();
 </script><style id="identity11">
 @media screen{

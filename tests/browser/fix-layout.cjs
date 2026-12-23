@@ -226,6 +226,24 @@ checks.namen=async browser=>{
  await page.done()
 }
 
+// 9
+checks.ueberschriften=async browser=>{
+ const page=await open(browser),bad={}
+ const look=async what=>{
+  await page.waitForTimeout(20)
+  const levels=await page.evaluate(()=>[...document.querySelectorAll('#root h1,#root h2,#root h3,#root h4,#root h5,#root h6')].filter(e=>e.getClientRects().length).map(e=>+(e.getAttribute('aria-level')||e.tagName[1])))
+  if(levels[0]!==1||levels.filter(n=>n===1).length!==1||levels.some((n,i)=>i&&n>levels[i-1]+1))bad[what]=levels.join('')
+ }
+ await look('Blatt')
+ for(const view of ['tasks','formulas','settings','teacher','models','training','learn','physics','square','sheet','next','texts','ways','app','plan']){await page.evaluate(v=>go(v),view);await look(view)}
+ await page.evaluate(()=>go('tasks'));await page.locator('#bank-topic').selectOption('eq');await look('tasks gefiltert')
+ await page.evaluate(()=>go('texts'));await page.locator('.txt-card button').first().click();await look('Textaufgabe')
+ assert.deepEqual(bad,{})
+ assert.equal(await page.evaluate(()=>go('board')||1),1)
+ assert.equal(await page.getByRole('heading',{level:1,name:'Arbeitsfläche'}).count(),1)
+ await page.done()
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{

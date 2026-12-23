@@ -173,11 +173,39 @@ checks.formeln=async browser=>{
  }
 }
 
+// 7
+// Wirklich treffbare Fläche: 40 × 40 px um die Mitte gehören zum Element
+const small=(page,selector)=>page.evaluate(selector=>[...document.querySelectorAll(selector)].filter(el=>el.offsetParent).flatMap(el=>{
+ el.scrollIntoView({block:'center',inline:'center'})
+ const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2
+ const miss=[[-19.5,0],[19.5,0],[0,-19.5],[0,19.5]].filter(([dx,dy])=>{const hit=document.elementFromPoint(x+dx,y+dy);return !(hit&&el.contains(hit))})
+ return miss.length?[(el.title||el.textContent||el.id||el.tagName).slice(0,20)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+JSON.stringify(miss)]:[]
+}),selector)
+checks.ziele=async browser=>{
+ for(const width of [320,360,390,768]){
+  const page=await open(browser,width,800,true)
+  await page.evaluate(()=>{state.tipDone=true;render()})
+  assert.deepEqual(await small(page,'.blockhead button,.current~button,.step.current>button'),[],width+' Blatt')
+  assert.ok(await page.evaluate(()=>{const b=document.querySelector('.current .stepbody');return b.scrollWidth<=b.clientWidth}),width+' Startgleichung sichtbar')
+  for(const [view,selector] of [['physics','.viewpage button'],['teacher','.maker input:not([type=checkbox]),.maker select'],['models','.viewpage input:not([type=checkbox]):not([type=radio])'],['square','.viewpage input']]){
+   await page.evaluate(v=>go(v),view)
+   assert.deepEqual(await small(page,selector),[],width+' '+view)
+  }
+  await page.evaluate(()=>go('settings'))
+  const row=page.locator('.settingsrow').filter({has:page.locator('input[type=checkbox]')}).first(),box=row.locator('input'),before=await box.isChecked()
+  await row.locator('label').tap()
+  assert.equal(await box.isChecked(),!before,width+' Beschriftung schaltet')
+  assert.ok((await row.locator('label').boundingBox()).height>=40)
+  assert.ok((await box.boundingBox()).width>=20)
+  await page.done()
+ }
+}
+
 ;(async()=>{
  const browser=await chromium.launch(),failed=[]
  try{
   for(const name of process.argv.length>2?process.argv.slice(2):Object.keys(checks)){
-   try{await checks[name](browser)}catch(e){failed.push(name);console.error(name+': '+e.message+'\n'+(e.stack.match(/fix-layout\.cjs:\d+/)??''))}
+   try{await checks[name](browser)}catch(e){failed.push(name);console.error(name+': '+e.message+JSON.stringify(e.actual??'')+'\n'+(e.stack.match(/fix-layout\.cjs:\d+/)??''))}
   }
  }finally{await browser.close()}
  if(failed.length){console.error('fix-layout: FAIL '+failed.join(', '));process.exit(1)}

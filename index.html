@@ -1784,6 +1784,10 @@ function rail9(d){
  .rail9 span{display:block;min-width:0;min-height:48px;line-height:48px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 clamp(6px,2vw,20px);background:#f8e6d9;border-radius:11px;font:bold 19px/48px Georgia,serif;color:#332c26}
  .rail9 span.drop{background:#264f70!important;color:white!important}
  .board .current .op[data-minus9]{min-width:26px;touch-action:none}
+ /* Hochzahlen: unsichtbare Trefferfläche von mindestens 28x36 px, das Schriftbild bleibt.
+    Sie wächst nach unten, weil die Zeile oben abschneidet. */
+ .current .exp .node:not(:has(.node)){position:relative}
+ .current .exp .node:not(:has(.node))::after{content:"";position:absolute;left:-3px;top:-2px;width:max(100%,28px);height:max(100%,36px)}
  `;document.head.append(css)
 }
 const previousDrop9=tryDrop

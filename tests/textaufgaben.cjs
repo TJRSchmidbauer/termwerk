@@ -8,7 +8,8 @@ const call=(fn,...args)=>{ctx.args=args;const r=t(`JSON.stringify(${fn}(...args)
 // Die 12 Aufgaben unverändert (Prüfsumme über Textaufgaben.json)
 const tasks=call('(()=>txtTasks)')
 assert.equal(tasks.length,12)
-assert.equal(crypto.createHash('sha256').update(JSON.stringify(tasks)).digest('hex'),'2b9a875b333d35b4dd7930f256ebeb29613c04ff53e0101512fb619735c41175')
+assert.equal(tasks.find(q=>q.id==='text-aufzug').answerHint,'Es gibt nur ganze Kisten. Prüfe, ob der Aufzug mit deiner Zahl überladen wäre.')
+assert.equal(crypto.createHash('sha256').update(JSON.stringify(tasks)).digest('hex'),'3b53f1a8e8864c206f612b73dcf64b02e3c1fbdb2929c350f73038069a6e8fe1')
 
 const term=(id,input,expected)=>call('((id,i,e)=>txtTermCheck(txtTask(id),i,e))',id,input,expected)
 const equation=(id,model,input)=>call('((id,m,i)=>txtEquationCheck(txtTask(id),m,i))',id,model,input)
@@ -36,8 +37,22 @@ assert.equal(equation('text-beet',0,'26=4x+6'),'')
 assert.equal(equation('text-helm',0,'x-0,15x=51'),'')
 assert.equal(equation('text-bus',0,'360=15·x'),'')
 assert.equal(equation('text-bus',0,'15=360/x'),'')
+
+// „:“ ist auch ein Geteiltzeichen
+assert.equal(term('text-bus','360:x','360/x'),'')
+assert.equal(term('text-becken','x:6','x/6'),'')
+assert.equal(equation('text-becken',0,'x:6+x:3=1'),'')
+assert.equal(equation('text-bus',0,'360:x=15'),'')
+
+// Vorgerechnet (ax=c, ax+b=0), wenn keine hinterlegte Gleichung des Modells so aussieht
+const AHEAD='Du hast schon weitergerechnet. Stelle zuerst die Gleichung mit den Angaben aus dem Text auf.'
+for(const [id,i,e] of [['text-rad',0,'4x=20'],['text-rad',0,'2x=10'],['text-rad',0,'20=4·x'],['text-rad',0,'4x-20=0'],['text-rad',0,'0=20-4x'],['text-rad',0,'x-5=0'],['text-rad',0,'4x=26-6'],['text-theater',0,'-5x=-15'],['text-becken',0,'x/2=1'],['text-aufzug',0,'35x≤520'],['text-aufzug',0,'520≥35x'],['text-aufzug',0,'35x-520≤0'],['text-kletter'.replace('kletter','klettern'),0,'6x=30']])assert.equal(equation(id,i,e),AHEAD,id+' '+e)
+for(const [id,i,e] of [['text-helm',0,'0,85x=51'],['text-helm',0,'0,85x-51=0'],['text-bus',0,'15x=360'],['text-terrasse',1,'x²=81'],['text-fall',0,'t^2=9'],['text-theater',0,'60-5x=45'],['text-rad',0,'26=4x+6'],['text-rad',0,'4x+6-26=0']])assert.equal(equation(id,i,e),'',id+' '+e)
+
+// x im Nenner: nach Multiplikation mit x gleichwertig
+for(const [id,i,e] of [['text-garten',0,'x+5=84/x'],['text-garten',0,'84:x=x+5'],['text-becken',0,'1/6+1/3=1/x'],['text-bus',0,'360=15·x'],['text-bus',0,'15=360/x'],['text-garten',1,'x-5=84/x']])assert.equal(equation(id,i,e),'',id+' '+e)
+for(const [id,i,e] of [['text-rad',0,'4x²+6x=26x'],['text-garten',0,'x+5=83/x'],['text-garten',0,'x-5=84/x'],['text-becken',0,'1/6-1/3=1/x']])assert.notEqual(equation(id,i,e),'',id+' '+e)
 assert.equal(equation('text-bus',0,'360/x-15=0'),'')
-assert.equal(equation('text-becken',0,'x/2=1'),'')
 assert.equal(equation('text-garten',0,'x²+5x-84=0'),'')
 assert.equal(equation('text-terrasse',0,'x^2+4x+4=81'),'')
 assert.equal(equation('text-fall',0,'45=5t²'),'')
@@ -64,7 +79,6 @@ for(const [id,i,e] of [
 // Terme: gleichwertig, numerisch bei Brüchen, sonst abgelehnt
 assert.equal(term('text-theater','7·x','7x'),'')
 assert.equal(term('text-theater','60−12x','12(5-x)'),'')
-assert.equal(term('text-bus','360:x','360/x')==='',false)
 assert.equal(term('text-bus','(720/2)/x','360/x'),'')
 assert.equal(term('text-becken','x·1/6','x/6'),'')
 assert.equal(term('text-helm','15x/100','0.15x'),'')
@@ -87,7 +101,12 @@ assert.equal(wrong('text-beet',1,'8'),ASKED);assert.equal(wrong('text-beet',0,'8
 assert.equal(wrong('text-theater',1,'2'),ASKED)
 assert.equal(wrong('text-alter',1,'16'),ASKED)
 assert(!/\d/.test(wrong('text-rad',0,'6')))
-assert(wrong('text-rad',0,'fünf'));assert(wrong('text-rad',0,''))
+// Ausgeschriebene Einheiten
+for(const [id,v] of [['text-helm','60 Euro'],['text-helm','60€'],['text-helm','60 EUR'],['text-rad','5 Stunden'],['text-rad','5 h'],['text-rad','5h'],['text-rad','5 Std.'],['text-rad','1 0'.replace('1 0','5 Stunden.')],['text-beet','5 Meter'],['text-terrasse','7 Meter'],['text-fall','3 s'],['text-fall','3 Sek'],['text-fall','t = 3 s'],['text-alter','12 Jahre alt'],['text-theater','3 Karten'],['text-theater','3 Kinderkarten'],['text-aufzug','14 Kisten'],['text-bus','24 Personen'],['text-klettern','5 Mal'],['text-klettern','5 Besuche']])assert.equal(answer(id,0,v).ok,true,id+' '+v)
+const EMPTY='Hier fehlt noch deine Antwort.',UNIT='Prüfe die Einheit. Welche gemeint ist, steht neben dem Feld.',UNREADABLE='Diese Zahl kann ich nicht lesen. Schreibe sie mit Ziffern.'
+for(const v of ['','   '])assert.equal(wrong('text-rad',0,v),EMPTY)
+for(const [id,v] of [['text-beet','5 cm'],['text-rad','5 Minuten'],['text-helm','60 Cent'],['text-fall','3 h'],['text-rad','5 m']])assert.equal(wrong(id,0,v),UNIT,id+' '+v)
+for(const v of ['fünf','5+1','5,,2','Stunden','1/0'])assert.equal(wrong('text-rad',0,v),UNREADABLE,v)
 
 assert.equal(answer('text-bus',0,'24 Person').ok,true);assert.equal(answer('text-beet',0,'5 cm').ok,false,'falsche Einheit')
 

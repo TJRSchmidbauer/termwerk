@@ -64,7 +64,7 @@ async function everyTask(browser){
   for(const [i,m] of q.models.entries()){
    if(i){
     await s.press('Stufe 2 wieder öffnen');await s.pick(m.label)
-    assert((await page.locator('.txt-now').textContent()).includes('steht jetzt für etwas anderes'),q.id)
+    assert((await page.locator('.txt-now').textContent()).includes('ist jetzt etwas anderes'),q.id)
     assert.equal(await page.locator('#txt-term-0').inputValue(),'',q.id+' Terme zurückgesetzt')
     assert.equal(await page.locator('#txt-status').textContent(),'gelöst')
     await s.press('Stufe 2 wieder öffnen')
@@ -110,7 +110,7 @@ async function walk(browser,size){
  assert.equal(await s.stage(),2)
  // Stufe 2: falsche Wahl zeigt den Satz
  await s.fits('Stufe 2');await s.shot('stufe2')
- await s.check();assert.equal(await s.say(),'Wähle zuerst aus, wofür x stehen soll.')
+ await s.check();assert.equal(await s.say(),'Wähle zuerst aus, was x sein soll.')
  await s.pick(q.wrong[0][0]);assert.equal(await s.say(),q.wrong[0][1])
  await s.pick(m.label)
  // Stufe 3
@@ -141,7 +141,7 @@ async function walk(browser,size){
  const before=await page.evaluate(()=>state.blocks.length)
  await s.press('Auf dem Blatt rechnen')
  const box=page.locator('.txt-box')
- await box.waitFor();assert((await box.textContent()).includes('x steht für die Anzahl der Kinderkarten.'))
+ await box.waitFor();assert((await box.textContent()).includes('x ist die Anzahl der Kinderkarten.'))
  assert.deepEqual(await page.evaluate(()=>{const b=state.blocks.at(-1);return [state.blocks.length,b.text,estr(b.steps[0].e),!!b.assignment]}),[before+1,{id:'text-theater'},'7·x + 12·(5 - x) = 45',false])
  await s.fits('Blatt');await s.shot('blatt')
  await s.press('Zurück zur Aufgabe');assert.equal(await s.stage(),5)
@@ -150,6 +150,7 @@ async function walk(browser,size){
  await s.press('Rückgängig');assert.equal(await page.evaluate(()=>state.blocks.length),before)
  await s.press('Wiederholen');await s.press('Zurück zur Aufgabe')
  await s.answer('2');assert.equal(await s.say(),'Prüfe, wonach gefragt ist.')
+ await s.answer('3 Euro');assert.equal(await s.say(),'Prüfe die Einheit. Welche gemeint ist, steht neben dem Feld.')
  await s.answer('4');await s.shot('stufe5-fehler')
  await s.answer('3 Kinderkarten')
  await page.locator('.txt-done').waitFor()
@@ -163,6 +164,23 @@ async function walk(browser,size){
  await s.press('Stufe 5 wieder öffnen');assert.equal(await page.locator('.txt-done').count(),1)
  // Zahl und Einheit bleiben in einer Zeile
  assert(!/\d (€|kg|m|Uhr)/.test(await page.locator('.txt-text').textContent()))
+
+ // Nach dem Lösen noch einmal aufs Blatt, ohne zweiten Block
+ const blocks=await page.evaluate(()=>state.blocks.length)
+ await s.press('Auf dem Blatt rechnen');await box.waitFor()
+ assert.equal(await page.evaluate(()=>state.blocks.length),blocks)
+ await s.press('Zurück zur Aufgabe')
+
+ // Leere und unlesbare Antworten zählen: „Zeigen“ erscheint
+ await s.open('text-rad')
+ await s.check();await s.check();await s.press('Zeigen');await s.check()
+ await s.check();await s.check();assert(await page.locator('#txt-reveal').isVisible(),'Stufe 2 ohne Wahl');await s.press('Zeigen');await s.check()
+ const rad=await s.task('text-rad');await s.terms(rad.models[0]);await s.equation('4x=20')
+ assert.equal(await s.say(),'Du hast schon weitergerechnet. Stelle zuerst die Gleichung mit den Angaben aus dem Text auf.')
+ await s.equation('4x+6=26')
+ await s.answer('');assert.equal(await s.say(),'Hier fehlt noch deine Antwort.')
+ await s.answer('fünf');assert(await page.locator('#txt-reveal').isVisible(),'Zeigen nach leer und unlesbar')
+ await s.answer('5 h');await page.locator('.txt-done').waitFor()
 
  // t als Variable, Ungleichung und Bruchgleichung: Zeigen führt überall ans Ziel
  for(const id of ['text-fall','text-aufzug','text-bus','text-garten','text-becken']){
@@ -184,6 +202,22 @@ async function walk(browser,size){
   await page.locator('.txt-done').waitFor()
   await s.fits(id);await s.shot(id)
  }
+ // „:“ und x im Nenner bis zum Ende, samt Rechnen auf dem Blatt
+ for(const [id,terms,eq] of [['text-garten',['x+5','x·(x+5)'],'x+5=84:x'],['text-becken',['x:6','x:3','1'],'1:6+1:3=1:x']]){
+  await s.open(id);await s.press('Von vorn beginnen')
+  const q=await s.task(id);await s.marks(q);await s.pick(q.models[0].label)
+  for(let i=0;i<terms.length;i++)await page.locator('#txt-term-'+i).fill(terms[i])
+  assert.equal(await page.locator('#txt-preview-0 .formula').count(),1,id+' Vorschau');await s.check()
+  await s.equation(eq);assert.equal(await s.stage(),5,await s.say())
+  await s.press('Auf dem Blatt rechnen')
+  const mine=page.locator('.txt-box').last();await mine.waitFor()
+  assert((await mine.textContent()).includes('x ist '+q.models[0].label),id)
+  // mit x malnehmen geht auf dem Blatt
+  assert.equal(await page.evaluate(()=>{const b=state.blocks.at(-1);both(b,'mul',V('x'));return b.steps.length}),2,id)
+  await tap(mine.getByRole('button',{name:'Zurück zur Aufgabe'}))
+  await s.answer(q.answer.value);await page.locator('.txt-done').waitFor()
+ }
+
  // Teilen: Karte und Aufgabenseite, Empfang öffnet die Aufgabe
  await s.press('Als QR-Code teilen')
  await page.locator('#modal[open] .share-code svg').waitFor()

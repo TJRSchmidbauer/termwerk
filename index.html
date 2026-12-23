@@ -3866,7 +3866,7 @@ const txtTasks=[
 {"id":"text-alter","grade":7,"topic":"eq","title":"Drei Geburtstage","text":"Paul ist {4 Jahre älter als Mia|p}. Ihr Großvater ist {fünfmal so alt wie Mia|g}. Zusammen sind die drei {88 Jahre alt|s}. Der Großvater wohnt {20 km entfernt|-}. Wie alt ist Mia?","var":"x","models":[{"label":"Mias Alter in Jahren","terms":[["Pauls Alter","x+4"],["Alter des Großvaters","5x"]],"eqs":["x+(x+4)+5x=88"],"sol":["12"]},{"label":"Pauls Alter in Jahren","terms":[["Mias Alter","x-4"],["Alter des Großvaters","5(x-4)"]],"eqs":["(x-4)+x+5(x-4)=88"],"sol":["16"]}],"wrong":[["die Summe der drei Alter","Die Summe ist bekannt: 88 Jahre."]],"answer":{"value":"12","unit":"Jahre"},"check":"12 + 16 + 60 = 88"},
 {"id":"text-helm","grade":7,"topic":"percent","title":"Helm im Angebot","text":"Ein Fahrradhelm ist {um 15 % reduziert|r} und kostet jetzt {51 €|n}. Er wiegt {300 g|-}. Was hat er vorher gekostet?","var":"x","models":[{"label":"der frühere Preis in €","terms":[["Preisnachlass in €","0.15x"],["neuer Preis in €","0.85x"]],"eqs":["0.85x=51"],"sol":["60"]}],"wrong":[["der neue Preis in €","Der neue Preis ist bekannt: 51 €."],["der Rabatt in Prozent","Der Rabatt ist bekannt: 15 %."]],"answer":{"value":"60","unit":"€"},"check":"15 % von 60 € sind 9 €, und 60 € − 9 € = 51 €"},
 {"id":"text-klettern","grade":8,"topic":"lines","title":"Kletterhalle","text":"In der Kletterhalle kostet ein Besuch {9 €|a}. Mit einer Monatskarte für {30 €|m} zahlt man nur noch {3 € je Besuch|b}. Die Wand ist {15 m hoch|-}. Bei wie vielen Besuchen im Monat kosten beide Möglichkeiten gleich viel?","var":"x","models":[{"label":"die Zahl der Besuche im Monat","terms":[["Kosten ohne Monatskarte in €","9x"],["Kosten mit Monatskarte in €","30+3x"]],"eqs":["9x=30+3x"],"sol":["5"]}],"wrong":[["die Kosten im Monat in €","Gefragt ist nach der Zahl der Besuche. Die Kosten drückst du damit aus."]],"answer":{"value":"5","unit":"Besuche"},"check":"5 · 9 € = 45 € und 30 € + 5 · 3 € = 45 €"},
-{"id":"text-aufzug","grade":8,"topic":"inequality","title":"Lastenaufzug","text":"Ein Lastenaufzug trägt {höchstens 600 kg|m}. Die Hausmeisterin wiegt {80 kg|p}, eine Kiste {35 kg|k}. Der Aufzug fährt in den {4. Stock|-}. Wie viele Kisten kann sie höchstens auf einmal mitnehmen?","var":"x","models":[{"label":"die Zahl der Kisten","terms":[["Masse aller Kisten in kg","35x"],["Gesamtmasse in kg","35x+80"]],"eqs":["35x+80≤600"],"sol":["x≤104/7"]}],"wrong":[["die Gesamtmasse in kg","Gefragt ist nach der Zahl der Kisten."]],"answer":{"value":"14","unit":"Kisten"},"answerHint":"Es gibt nur ganze Kisten. Mit 15 Kisten wäre der Aufzug überladen.","check":"14 · 35 kg + 80 kg = 570 kg, mit 15 Kisten wären es 605 kg"},
+{"id":"text-aufzug","grade":8,"topic":"inequality","title":"Lastenaufzug","text":"Ein Lastenaufzug trägt {höchstens 600 kg|m}. Die Hausmeisterin wiegt {80 kg|p}, eine Kiste {35 kg|k}. Der Aufzug fährt in den {4. Stock|-}. Wie viele Kisten kann sie höchstens auf einmal mitnehmen?","var":"x","models":[{"label":"die Zahl der Kisten","terms":[["Masse aller Kisten in kg","35x"],["Gesamtmasse in kg","35x+80"]],"eqs":["35x+80≤600"],"sol":["x≤104/7"]}],"wrong":[["die Gesamtmasse in kg","Gefragt ist nach der Zahl der Kisten."]],"answer":{"value":"14","unit":"Kisten"},"answerHint":"Es gibt nur ganze Kisten. Prüfe, ob der Aufzug mit deiner Zahl überladen wäre.","check":"14 · 35 kg + 80 kg = 570 kg, mit 15 Kisten wären es 605 kg"},
 {"id":"text-bus","grade":8,"topic":"frac","title":"Busfahrt","text":"Eine Klasse mietet einen Bus für {360 €|g}. Die Kosten werden gleichmäßig verteilt, jede Person zahlt {15 €|p}. Die Fahrt dauert {2 Stunden|-}. Wie viele Personen fahren mit?","var":"x","domain":"x ≠ 0","models":[{"label":"die Zahl der Personen","terms":[["Kosten je Person in €","360/x"]],"eqs":["360/x=15","15x=360"],"sol":["24"]}],"wrong":[["die Kosten je Person in €","Die Kosten je Person sind bekannt: 15 €."]],"answer":{"value":"24","unit":"Personen"},"check":"24 · 15 € = 360 €"},
 {"id":"text-becken","grade":8,"topic":"frac","title":"Zwei Zuläufe","text":"Ein Becken wird durch zwei Rohre gefüllt. Das erste Rohr allein braucht {6 Stunden|a}, das zweite allein {3 Stunden|b}. Das Becken ist {2 m tief|-}. Wie lange dauert es, wenn beide Rohre gleichzeitig offen sind?","var":"x","models":[{"label":"die Zeit in Stunden mit beiden Rohren","terms":[["Anteil des ersten Rohrs in dieser Zeit","x/6"],["Anteil des zweiten Rohrs in dieser Zeit","x/3"],["ganzes Becken","1"]],"eqs":["x/6+x/3=1"],"sol":["2"]}],"wrong":[["die Wassermenge in Litern","Die Wassermenge ist weder bekannt noch gesucht. Rechne mit Anteilen des Beckens."]],"answer":{"value":"2","unit":"Stunden"},"check":"In 2 Stunden füllen die Rohre 1/3 und 2/3, zusammen das ganze Becken"},
 {"id":"text-garten","grade":9,"topic":"application","title":"Garten mit 84 m²","text":"Ein rechteckiger Garten ist {5 m länger als breit|d}. Seine Fläche beträgt {84 m²|f}. Das Haus daneben ist {9 m hoch|-}. Wie breit ist der Garten?","var":"x","domain":"x > 0","models":[{"label":"die Breite in m","terms":[["Länge in m","x+5"],["Fläche in m²","x(x+5)"]],"eqs":["x(x+5)=84"],"sol":["7","-12"]},{"label":"die Länge in m","terms":[["Breite in m","x-5"],["Fläche in m²","x(x-5)"]],"eqs":["x(x-5)=84"],"sol":["12","-7"]}],"wrong":[["die Fläche in m²","Die Fläche ist bekannt: 84 m²."]],"answer":{"value":"7","unit":"m"},"answerHint":"Eine Breite kann nicht negativ sein.","check":"7 m · 12 m = 84 m²"},
@@ -3880,7 +3880,7 @@ const txtPlain=q=>q.text.replace(txtPhrase,'$1')
 const txtKeys=q=>[...q.text.matchAll(txtPhrase)].map(m=>m[2])
 const txtPhrases=q=>[...q.text.matchAll(txtPhrase)].map(m=>m[1])
 const txtQuestion=q=>txtPlain(q).match(/[^.!?]*\?\s*$/)[0].trim()
-// Auswahl zu „x steht für …“: gemischt, aber bei jedem Öffnen gleich
+// Auswahl zu „x ist …“: gemischt, aber bei jedem Öffnen gleich
 function txtOptions(q){
  const mix=s=>{let h=0x811c9dc5;for(const c of q.id+s)h=Math.imul(h^c.codePointAt(0),0x01000193);return h>>>0}
  return [...q.models.map((m,i)=>({label:m.label,model:i})),...q.wrong.map(([label,why])=>({label,why}))].sort((a,b)=>mix(a.label)-mix(b.label))
@@ -3903,12 +3903,15 @@ const txtPoints=[0.7,1.3,2.9,4.1,5.7,8.3,11.9,-2.3,17.5]
 const txtNear=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b))
 const txtVars=a=>!a?[]:a.t==='v'?[a.v]:[...txtVars(a.a),...txtVars(a.b)]
 const txtUnreadable='Das kann ich nicht lesen. Prüfe Klammern und Rechenzeichen.'
+// Schüler dürfen auch „:“ als Geteiltzeichen schreiben
+const txtSource=s=>s.replace(/:/g,'/')
+const txtParse=s=>safe(parse(txtSource(s)))
 // Eingabe lesen: nur die Variable der Aufgabe
 function txtRead(q,input){
  if(typeof input!=='string'||!input.trim())return {error:'Hier fehlt noch deine Eingabe.'}
  if(input.length>200)return {error:'Das ist zu lang.'}
  let e
- try{e=safe(parse(input))}catch{return {error:txtUnreadable}}
+ try{e=txtParse(input)}catch{return {error:txtUnreadable}}
  if([...txtVars(e.l),...txtVars(e.h)].some(v=>v!==q.var))return {error:'Benutze als Buchstaben nur '+q.var+'.'}
  return {e}
 }
@@ -3942,13 +3945,26 @@ function txtSameEquation(s,m){
 }
 const txtBare=a=>{a=un(a);return a.t==='v'||(a.t==='neg'||a.t==='pm')&&txtBare(a.a)}
 const txtSolvedForm=e=>[[e.l,e.h],[e.h,e.l]].some(([a,b])=>txtBare(a)&&!txtVars(b).length)
-const txtModelEquation=(q,i,e)=>q.models[i].eqs.some(text=>txtSameEquation(e,parse(text)))
+// Vorgerechnet: a·x=c oder a·x+b=0, auch mit vertauschten Seiten
+const txtTimes=a=>{a=un(a);return a.t==='v'||a.t==='neg'&&txtTimes(a.a)||a.t==='mul'&&[[a.a,a.b],[a.b,a.a]].some(([x,c])=>txtTimes(x)&&!txtVars(c).length)||a.t==='div'&&txtTimes(a.a)&&!txtVars(a.b).length}
+const txtPlusNumber=a=>{a=un(a);return (a.t==='add'||a.t==='sub')&&[[a.a,a.b],[a.b,a.a]].some(([x,c])=>txtTimes(x)&&!txtVars(c).length)}
+const txtReduced=e=>[[e.l,e.h],[e.h,e.l]].some(([a,b])=>!txtVars(b).length&&(txtTimes(a)||txtPlusNumber(a)&&num(b)?.n===0))
+const txtBelow=a=>!!a&&(a.t==='div'&&txtVars(a.b).length>0||txtBelow(a.a)||txtBelow(a.b))
+// Steht x im Nenner, zählt auch die mit x multiplizierte Zeile
+function txtModelEquation(q,i,e){
+ const forms=[e]
+ if(txtBelow(e.l)||txtBelow(e.h))forms.push({r:e.r,l:B('mul',V(q.var),U('group',e.l)),h:B('mul',V(q.var),U('group',e.h))})
+ return q.models[i].eqs.some(text=>forms.some(f=>txtSameEquation(f,parse(text))))
+}
 function txtEquationCheck(q,i,input){
  const {e,error}=txtRead(q,input);if(error)return error
  if(!e.r)return 'Zu einer Gleichung oder Ungleichung gehören zwei Seiten und ein Zeichen dazwischen.'
  if(!txtVars(e.l).length&&!txtVars(e.h).length)return 'In deiner Zeile kommt '+q.var+' nicht vor.'
  if(txtSolvedForm(e))return 'Das ist schon die Lösung. Stelle zuerst die Gleichung aus dem Text auf.'
- if(txtModelEquation(q,i,e))return ''
+ if(txtModelEquation(q,i,e)){
+  if(txtReduced(e)&&!q.models[i].eqs.some(text=>txtReduced(parse(text))))return 'Du hast schon weitergerechnet. Stelle zuerst die Gleichung mit den Angaben aus dem Text auf.'
+  return ''
+ }
  const wants=parse(q.models[i].eqs[0]).r
  if(q.models[i].eqs.some(text=>txtSameEquation(e,{...parse(text),r:e.r})))
   return wants==='='?'Die Terme passen, aber das Zeichen nicht. Laut Text ist etwas genau gleich.'
@@ -3958,15 +3974,22 @@ function txtEquationCheck(q,i,input){
  return 'Das passt noch nicht zum Text. Überlege, was genau mit wem verglichen wird.'
 }
 // Die Antwort: Zahl, auf Wunsch mit der Einheit der Aufgabe
+const txtUnits={'€':['€','euro','eur'],Stunden:['stunden','stunde','std','h'],m:['m','meter'],Sekunden:['sekunden','sekunde','sek','s'],Jahre:['jahre','jahr','jahre alt','jahr alt'],
+ Kinderkarten:['kinderkarten','kinderkarte','karten','karte'],Kisten:['kisten','kiste'],Besuche:['besuche','besuch','besuchen','mal'],Personen:['personen','person']}
 function txtNumber(q,input){
- const m=String(input).trim().replace(/−/g,'-').replace(/^[a-z]\s*=\s*/i,'').match(/^(-?\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*(.*)$/)
- if(!m||!['',q.answer.unit,q.answer.unit.replace(/[en]$/,''),q.answer.unit.replace(/en$/,'')].includes(m[3]))return NaN
- return Number(m[1].replace(',','.'))/(m[2]?Number(m[2]):1)
+ const s=String(input).trim().replace(/−/g,'-').replace(/^[a-z]\s*=\s*/i,'').replace(/^€\s*(?=\d)/,'').replace(/\.$/,'')
+ if(!s)return {error:'empty'}
+ const m=s.match(/^(-?\d+(?:[.,]\d+)?)(?:\s*[/:]\s*(\d+))?\s*(.*)$/),rest=m?.[3].toLowerCase()
+ if(!m||rest&&!/^[\p{L}€°%¢²³. ]+$/u.test(rest))return {error:'unreadable'}
+ const value=Number(m[1].replace(',','.'))/(m[2]?Number(m[2]):1)
+ if(!Number.isFinite(value))return {error:'unreadable'}
+ return rest&&!txtUnits[q.answer.unit].includes(rest.replace(/\.$/,''))?{error:'unit'}:{value}
 }
+const txtAnswerError={empty:'Hier fehlt noch deine Antwort.',unit:'Prüfe die Einheit. Welche gemeint ist, steht neben dem Feld.',unreadable:'Diese Zahl kann ich nicht lesen. Schreibe sie mit Ziffern.'}
 function txtAnswerCheck(q,i,input){
- const v=txtNumber(q,input),no=msg=>({ok:false,msg})
- if(!Number.isFinite(v))return {ok:false,msg:'Gib nur eine Zahl ein. Die Einheit steht daneben.',unread:true}
- if(Math.abs(v-txtNumber(q,q.answer.value))<1e-9)return {ok:true,msg:''}
+ const {value:v,error}=txtNumber(q,input),no=msg=>({ok:false,msg})
+ if(error)return no(txtAnswerError[error])
+ if(Math.abs(v-Number(q.answer.value))<1e-9)return {ok:true,msg:''}
  const model=q.models[i],bad=[],other=[]
  for(const text of model.sol){
   const bound=text.includes('≤'),x=txtValue(parse(text.replace(/^.*≤/,'')).l,0)
@@ -4023,7 +4046,7 @@ function txtStatus(id){
 let txtCurrent=null,txtNext=null,txtStage=1,txtTries=0,txtNote=''
 const txtFilter={grade:'',status:''}
 const txtShown=s=>s.replace(/\./g,',').replace(/\^2/g,'²')
-const txtFormula=s=>{try{return '<span class="txt-formula">'+formula(safe(parse(s)),false)+'</span>'}catch{return esc(s)}}
+const txtFormula=s=>{try{return '<span class="txt-formula">'+formula(txtParse(s),false)+'</span>'}catch{return esc(s)}}
 // Brüche in Sätzen gesetzt zeigen
 const txtKeep=s=>s.replace(/(\d) (?=(?:€|kg|m|g|Uhr|%)(?![a-zäöü]))/g,'$1\u00a0') // Zahl und Einheit zusammen
 const txtRich=s=>txtKeep(esc(s)).replace(/(\d+)\/(\d+)/g,'<span class="frac"><span>$1</span><span class="fractionline"></span><span>$2</span></span>')
@@ -4059,37 +4082,37 @@ function txtText(q,x){
 }
 const txtHelp=[
  'Frage dich bei jeder Angabe: Brauche ich sie, um die Frage zu beantworten?',
- 'Der Buchstabe steht für etwas, das du noch nicht kennst. Was im Text schon als Zahl steht, braucht keinen Buchstaben.',
+ 'Der Buchstabe ist eine Größe, die du noch nicht kennst. Was im Text schon als Zahl steht, braucht keinen Buchstaben.',
  'Sage zuerst in Worten, wie man die Größe bekommt. Setze dann zur Probe eine Zahl für den Buchstaben ein.',
  'Suche im Text, was genau so groß ist wie etwas anderes oder eine Grenze nicht überschreiten darf. Deine Terme helfen dir.',
- 'Forme Zeile für Zeile um. Lies danach die Frage noch einmal und prüfe, wofür dein Buchstabe steht.']
+ 'Forme Zeile für Zeile um. Lies danach die Frage noch einmal und prüfe, was dein Buchstabe ist.']
 const txtKeypad=(q,relations)=>'<div class="inline txt-keys" role="group" aria-label="Zeichen einfügen">'+
  [[q.var,q.var],['+','plus'],['−','minus'],['·','mal'],['/','Bruchstrich'],['(','Klammer auf'],[')','Klammer zu'],['²','hoch zwei'],...(relations?[['=','ist gleich'],['<','kleiner'],['>','größer'],['≤','höchstens'],['≥','mindestens']]:[])]
   .map(([k,name])=>txtButton(k,'txtInsert(\''+k+'\')',' aria-label="'+name+'"')).join('')+'</div>'
 const txtField=(id,label,value,field)=>'<label class="txt-field" for="'+id+'">'+label+'</label><input type="text" id="'+id+'" value="'+esc(value)+'" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="'+field+'" onfocus="txtFocus=this.id">'
-const txtPreview=s=>{if(!s.trim())return '';try{return formula(safe(parse(s)),false)}catch{return ''}}
+const txtPreview=s=>{if(!s.trim())return '';try{return formula(txtParse(s),false)}catch{return ''}}
 let txtFocus=''
 function txtBody(q,x){
  const d=x.draft,model=q.models[x.model]
  if(txtStage===1)return '<p>Tippe im Text alles an, was du zum Lösen brauchst.</p>'
- if(txtStage===2)return '<fieldset><legend>'+q.var+' steht für …</legend>'+txtOptions(q).map((o,i)=>'<label class="txt-option"><input type="radio" name="txt-pick" id="txt-pick-'+i+'" value="'+i+'"'+(d.pick===o.label?' checked':'')+' onchange="txtPick('+i+')"><span>'+esc(o.label)+'</span></label>').join('')+'</fieldset>'
- if(txtStage===3)return '<p>'+q.var+' steht für '+esc(model.label)+'. Schreibe jede Größe mit '+q.var+' auf.</p>'+model.terms.map(([name],i)=>{
+ if(txtStage===2)return '<fieldset><legend>'+q.var+' ist …</legend>'+txtOptions(q).map((o,i)=>'<label class="txt-option"><input type="radio" name="txt-pick" id="txt-pick-'+i+'" value="'+i+'"'+(d.pick===o.label?' checked':'')+' onchange="txtPick('+i+')"><span>'+esc(o.label)+'</span></label>').join('')+'</fieldset>'
+ if(txtStage===3)return '<p>'+q.var+' ist '+esc(model.label)+'. Schreibe jede Größe mit '+q.var+' auf.</p>'+model.terms.map(([name],i)=>{
   const value=d.terms[i]??x.terms?.[i]??''
   return '<div class="txt-term">'+txtField('txt-term-'+i,esc(name),value,'txtType('+i+',this.value)')+'<div class="txt-preview" id="txt-preview-'+i+'">'+txtPreview(value)+'</div><p class="txt-result" id="txt-result-'+i+'"></p></div>'
  }).join('')+txtKeypad(q)
  if(txtStage===4){
   const value=d.eq||x.eq||''
-  return '<p>'+q.var+' steht für '+esc(model.label)+'. Stelle die Gleichung oder Ungleichung aus dem Text auf.</p>'+
+  return '<p>'+q.var+' ist '+esc(model.label)+'. Stelle die Gleichung oder Ungleichung aus dem Text auf.</p>'+
    (q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+txtField('txt-eq','Deine Gleichung',value,'txtType(\'eq\',this.value)')+'<div class="txt-preview" id="txt-preview-eq">'+txtPreview(value)+'</div>'+
    '<div class="inline txt-found" role="group" aria-label="Deine Terme einfügen">'+model.terms.map(([name],i)=>txtButton('<small>'+esc(name)+'</small>'+txtFormula(x.terms[i]),'txtInsertTerm('+i+')')).join('')+'</div>'+txtKeypad(q,true)
  }
- return txtFormula(x.eq)+'<p>'+q.var+' steht für '+esc(model.label)+'.'+(q.domain?' Bedingung: '+esc(q.domain):'')+'</p>'+
+ return txtFormula(x.eq)+'<p>'+q.var+' ist '+esc(model.label)+'.'+(q.domain?' Bedingung: '+esc(q.domain):'')+'</p>'+
   '<div class="inline">'+txtButton('Auf dem Blatt rechnen','txtSheet()')+'</div><p class="txt-question">'+esc(txtQuestion(q))+'</p>'+
   '<div class="inline txt-answer">'+txtField('txt-answer','Antwort',d.answer,'txtType(\'answer\',this.value)')+'<span>'+esc(q.answer.unit)+'</span></div>'
 }
 function txtSummary(q,x,k){
  if(k===1)return '<p>Wichtig: '+txtPhrases(q).filter((w,i)=>txtKeys(q)[i]!=='-').map(esc).join(' · ')+'</p>'
- if(k===2)return '<p>'+q.var+' steht für '+esc(q.models[x.model].label)+'.</p>'
+ if(k===2)return '<p>'+q.var+' ist '+esc(q.models[x.model].label)+'.</p>'
  if(k===3)return '<ul class="txt-terms">'+q.models[x.model].terms.map(([name],i)=>'<li><span>'+esc(name)+':</span> '+txtFormula(x.terms[i])+'</li>').join('')+'</ul>'
  return k===4?txtFormula(x.eq):''
 }
@@ -4100,7 +4123,7 @@ function txtDetail(q){
   const head='<div class="inline txt-stagehead"><h2 id="txt-h'+k+'" tabindex="-1">'+k+' · '+name+'</h2>'+
    (past?'<span class="pill">erledigt</span>'+txtButton('Wieder öffnen','txtGo('+k+')',' aria-label="Stufe '+k+' wieder öffnen"'):!open&&k===x.step?txtButton('Weiter hier','txtGo('+k+')'):!open?'<span class="pill">kommt noch</span>':'')+'</div>'
   let body=past&&k<x.step?txtSummary(q,x,k):''
-  if(open&&done)body='<p class="txt-done" role="status">Richtig gelöst. Antwort: '+esc(q.answer.value+' '+q.answer.unit)+'</p><p>Probe: '+txtRich(q.check)+'</p><div class="inline">'+txtButton('Von vorn beginnen','txtRestart()')+txtButton('Alle Textaufgaben','go(\'texts\')')+'</div>'
+  if(open&&done)body='<p class="txt-done" role="status">Richtig gelöst. Antwort: '+esc(q.answer.value+' '+q.answer.unit)+'</p><p>Probe: '+txtRich(q.check)+'</p><div class="inline">'+txtButton('Auf dem Blatt rechnen','txtSheet()')+txtButton('Von vorn beginnen','txtRestart()')+txtButton('Alle Textaufgaben','go(\'texts\')')+'</div>'
   else if(open)body=(txtNote?'<p class="hint" role="status">'+esc(txtNote)+'</p>':'')+'<form onsubmit="txtCheck();return false" novalidate>'+txtBody(q,x)+
    '<p class="txt-say" id="txt-say" role="status" aria-live="polite"></p><div class="inline txt-actions"><button type="submit" class="primary">Prüfen</button>'+txtButton('Zeigen','txtReveal()',' id="txt-reveal"'+(txtTries<2?' hidden':''))+'</div></form>'+
    '<details><summary>Hilfe</summary><p>'+txtHelp[i]+'</p></details>'
@@ -4150,7 +4173,7 @@ function txtInsert(text){
  txtType(txtStage===4?'eq':Number(input.id.split('-').pop()),input.value)
 }
 function txtInsertTerm(i){
- const text=txtEntry(txtCurrent).terms[i],a=parse(text).l
+ const text=txtEntry(txtCurrent).terms[i],a=txtParse(text).l
  txtInsert(['add','sub','neg'].includes(a.t)?'('+text+')':text)
 }
 function txtAdvance(step,change){
@@ -4167,10 +4190,10 @@ function txtCheck(){
  }
  if(txtStage===2){
   const option=txtOptions(q).find(o=>o.label===d.pick)
-  if(!option)return txtSay('Wähle zuerst aus, wofür '+q.var+' stehen soll.')
+  if(!option)return txtFail('Wähle zuerst aus, was '+q.var+' sein soll.')
   if(option.model===undefined)return txtFail(option.why)
   const changed=x.model!==undefined&&x.model!==option.model
-  if(changed)txtNote=q.var+' steht jetzt für etwas anderes. Terme, Gleichung und Antwort beginnen neu.'
+  if(changed)txtNote=q.var+' ist jetzt etwas anderes. Terme, Gleichung und Antwort beginnen neu.'
   return txtAdvance(3,e=>{
    e.model=option.model
    if(changed){delete e.terms;delete e.eq;e.step=3;e.done=false;e.draft={...e.draft,terms:[],eq:'',answer:''}}
@@ -4190,7 +4213,6 @@ function txtCheck(){
   return txtAdvance(5,e=>{if(e.eq!==value)e.done=false;e.eq=value;e.draft.eq=''})
  }
  const result=txtAnswerCheck(q,x.model,d.answer)
- if(result.unread)return txtSay(result.msg)
  if(!result.ok)return txtFail(result.msg)
  txtUpdate(q.id,e=>{e.done=true;e.solved=true})
  txtDraw('#txt-h5')
@@ -4215,7 +4237,7 @@ function txtRestart(){
 // Die Gleichung des Schülers als normaler Block; dieselbe liegt nur einmal auf dem Blatt
 function txtSheet(){
  const q=txtTask(txtCurrent),x=txtEntry(q.id);if(x.step<5)return
- const made=mathblock(x.eq),same=b=>b.text?.id===q.id&&b.steps&&eq(b.steps[0].e,made.steps[0].e)
+ const made=mathblock(txtSource(x.eq)),same=b=>b.text?.id===q.id&&b.steps&&eq(b.steps[0].e,made.steps[0].e)
  go('board') // erst auf dem sichtbaren Blatt ist ein freier Platz messbar
  let b=state.blocks.find(same)
  if(!b){
@@ -4242,9 +4264,9 @@ blockHTML=function(b){
  const h=txtBlockHTML(b),q=b.kind==='math'&&!b.assignment&&txtTask(b.text?.id)
  if(!q)return h
  let model
- try{const start=estr(b.steps[0].e);model=q.models.find((m,i)=>!txtEquationCheck(q,i,start))}catch{}
+ try{model=q.models.find((m,i)=>txtModelEquation(q,i,b.steps[0].e))}catch{}
  return h.replace(wayTools,m=>'<span class="way-tools">'+m+'</span>').replace('</article>',()=>'<div class="hint way-box txt-box"><b>'+esc(q.title)+'</b><p>'+esc(txtQuestion(q))+'</p>'+
-  (model?'<p>'+q.var+' steht für '+esc(model.label)+'.</p>':'')+(q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+
+  (model?'<p>'+q.var+' ist '+esc(model.label)+'.</p>':'')+(q.domain?'<p>Bedingung: '+esc(q.domain)+'</p>':'')+
   '<div class="inline way-actions">'+txtButton('Zurück zur Aufgabe','txtOpen(\''+q.id+'\')')+'</div></div></article>')
 }
 

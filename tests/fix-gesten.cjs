@@ -35,4 +35,18 @@ reads('1',stroke([40,20],[46,90]))
 reads('/',stroke([80,20],[40,90]));reads('/',stroke([40,90],[80,20]))
 reads('-',stroke([20,50],[80,53]))
 
+// Zeichen aus eigenen Vorlagen (Raster 10x14), Höhe 70, Breitenfaktor ax
+const P=(...l)=>l.map(x=>x.split(' ').map(t=>t.split(',').map(Number)))
+const arc=(cx,cy,rx,ry,a0,a1)=>Array.from({length:25},(_,i)=>{const a=(a0+(a1-a0)*i/24)*Math.PI/180;return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)]})
+const write=(t,ax=1)=>t.map(l=>stroke(...l.map(([x,y])=>[40+x*5*ax,20+y*5])))
+const shows=(want,t,ax)=>{const s=write(t,ax);assert.equal(row(...s),want,'Zeile '+want+' Breite '+ax);assert.equal(single(...s),want,'Einzelzeichen '+want+' Breite '+ax)}
+
+// 3: schmal und breit geschriebene Zeichen
+const zero=[arc(4.5,7,4.5,7,-90,-450)],two=[[...arc(4.5,3.8,4.5,3.8,180,385),[0,14],[9,14]]],three=[[...arc(4,3.5,4,3.5,200,450),...arc(4,10.5,4.5,3.5,270,520)]]
+const eight=[[...arc(4.5,3.5,3.8,3.5,-20,-270),...arc(4.5,10.5,4.5,3.5,270,630),...arc(4.5,3.5,3.8,3.5,90,-20)]]
+for(const ax of [.55,.75,1,1.3]){shows('0',zero,ax);shows('2',two,ax);shows('3',three,ax);shows('8',eight,ax)}
+shows('<',P('9,0 0,5 9,10'),.55);shows('=',P('0,3 10,3','0,8 10,8'),.55);shows(')',[arc(0,7,6,8,-60,60)],.55)
+shows('4',P('6,0 0,10 9,10','6,4 6,14'),.75)
+shows('y',P('0,0 0,5 2,7 6,6 8,0','8,0 8,11 6,14 1,13'),.75)
+
 console.log('fix-gesten: alle Prüfungen bestanden')

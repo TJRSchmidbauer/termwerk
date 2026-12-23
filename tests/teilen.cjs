@@ -21,11 +21,11 @@ assert.deepEqual(call('shareDecode',code),items)
 assert.deepEqual(call('shareDecode','  https://example.org/a/index.html'+code+'\n'),items)
 assert.deepEqual(JSON.parse(Buffer.from(code.slice(4),'base64url').toString()),{v:1,i:items})
 // Basisadresse
-assert.equal(call('shareLink',items),'https://tjrschmidbauer.github.io/Termwerkstatt/'+code)
+assert.equal(call('shareLink',items),'https://tjrschmidbauer.github.io/termwerk/'+code)
 ctx.location={protocol:'https:',origin:'https://schule.example',pathname:'/mathe/index.html',search:'?a=1',hash:'#x'}
 assert.equal(call('shareLink',items),'https://schule.example/mathe/index.html'+code)
 ctx.location={protocol:'file:',origin:'null',pathname:'/tmp/index.html',search:'',hash:''}
-assert.equal(call('shareLink',items),'https://tjrschmidbauer.github.io/Termwerkstatt/'+code)
+assert.equal(call('shareLink',items),'https://tjrschmidbauer.github.io/termwerk/'+code)
 delete ctx.location
 
 // Alle Ausdrücke der Sammlung und der Rechenwege bleiben nach parse gleich
@@ -106,7 +106,7 @@ for(const many of [Array(31).fill({k:'w',id:'a'}),Array(31).fill(ok),Array(31).f
  assert.equal(message(()=>call('shareDecode',b64({v:1,i:many}))),'In einen Link passen höchstens 30 Aufgaben.')
 }
 // Erzeugen und Empfangen haben dieselbe Grenze: der ganze Link hat höchstens 1800 Zeichen
-const home='https://tjrschmidbauer.github.io/Termwerkstatt/'
+const home='https://tjrschmidbauer.github.io/termwerk/'
 const sized=length=>{for(let base=0;base<400;base++)for(let extra=0;extra<8;extra++){
  const link=home+b64({v:1,i:[{k:'r',t:'t'.repeat(extra),l:[...Array(4).fill(['x=1','w'.repeat(base)]),['x=1','']]}]})
  if(link.length===length)return link

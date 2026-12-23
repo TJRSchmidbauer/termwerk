@@ -1,4 +1,4 @@
-// Service Worker echt im Browser, eigener Server im Unterpfad /Termwerkstatt/. node tests/browser/pwa.cjs
+// Service Worker echt im Browser, eigener Server im Unterpfad /termwerk/. node tests/browser/pwa.cjs
 // Mit SHOTS=Ordner werden Bildschirmfotos abgelegt.
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path'),http=require('http'),{pathToFileURL}=require('url')
 const root=path.join(__dirname,'..','..'),read=n=>fs.readFileSync(path.join(root,n))
@@ -17,9 +17,9 @@ function answer(q,r){
  // nur der Seitenaufruf selbst kommt durch, alles Nachgeladene sieht die Anmeldeseite
  if(site.mode==='swfremd'&&q.headers['sec-fetch-mode']!=='navigate'&&!url.pathname.endsWith('sw.js'))return send(200,types.html,'<!DOCTYPE html><title>Anmeldung</title></html>')
  if(site.mode==='500')return send(500,types.html,'<title>Termwerk</title></html>Fehler')
- let name=url.pathname.replace(/^\/Termwerkstatt\//,'')
+ let name=url.pathname.replace(/^\/termwerk\//,'')
  if(url.pathname==='/andere/')return send(200,types.html,'<title>Andere Seite</title>')
- if(!url.pathname.startsWith('/Termwerkstatt/'))return send(404,types.txt,'nichts')
+ if(!url.pathname.startsWith('/termwerk/'))return send(404,types.txt,'nichts')
  if(name===''||name==='index.html'){
   const body=site.mode==='kurz'?page().slice(0,200000):page()
   return site.mode==='slow'?setTimeout(()=>send(200,types.html,body),4500):send(200,types.html,body)
@@ -30,7 +30,7 @@ function answer(q,r){
  send(200,types[name.split('.').pop()],read(name))
 }
 const sockets=new Set()
-async function start(){server=http.createServer(answer);server.on('connection',s=>{sockets.add(s);s.on('close',()=>sockets.delete(s))});await new Promise(ok=>server.listen(port,'127.0.0.1',ok));port=server.address().port;base='http://localhost:'+port+'/Termwerkstatt/'}
+async function start(){server=http.createServer(answer);server.on('connection',s=>{sockets.add(s);s.on('close',()=>sockets.delete(s))});await new Promise(ok=>server.listen(port,'127.0.0.1',ok));port=server.address().port;base='http://localhost:'+port+'/termwerk/'}
 async function stop(){for(const s of sockets)s.destroy();await new Promise(ok=>server.close(ok))}
 
 async function open(context,url=base){
@@ -41,7 +41,7 @@ async function open(context,url=base){
 // waitForFunction wartet nicht auf Versprechen, deshalb selbst nachfragen
 async function until(p,fn,what){for(const end=Date.now()+12000;;){if(await p.evaluate(fn))return;assert(Date.now()<end,'Zeit um: '+what);await p.waitForTimeout(100)}}
 const ready=p=>until(p,async()=>{if(!navigator.serviceWorker.controller)return false;for(const n of await caches.keys())if(await(await caches.open(n)).match(new URL('./',location.href).href,{ignoreVary:true}))return true;return false},'offline bereit')
-const cached=p=>p.evaluate(async()=>{for(const n of await caches.keys())if(n.startsWith('termwerk-/Termwerkstatt/')){const r=await(await caches.open(n)).match(new URL('./',location.href).href,{ignoreVary:true});if(r)return r.text()}return ''})
+const cached=p=>p.evaluate(async()=>{for(const n of await caches.keys())if(n.startsWith('termwerk-/termwerk/')){const r=await(await caches.open(n)).match(new URL('./',location.href).href,{ignoreVary:true});if(r)return r.text()}return ''})
 const fassung=p=>p.evaluate(()=>window.termwerkFassung??'alt')
 const banner=p=>p.locator('#pwaNew')
 const poke=p=>p.evaluate(()=>window.dispatchEvent(new Event('online')))
@@ -65,7 +65,7 @@ async function main(){
   assert.deepEqual(p.errors,[],'erster Besuch')
   assert.equal(await p.locator('link[rel=manifest]').count(),1)
   const cdp=await context.newCDPSession(p),manifest=await cdp.send('Page.getAppManifest')
-  assert.deepEqual(manifest.errors,[]);assert(manifest.url.endsWith('/Termwerkstatt/manifest.webmanifest'))
+  assert.deepEqual(manifest.errors,[]);assert(manifest.url.endsWith('/termwerk/manifest.webmanifest'))
   assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e=>e.errorId!=='in-incognito'),[],'installierbar')
   // Nach frischem Laden kein Hinweis
   await poke(p);await p.waitForTimeout(800);assert.equal(await banner(p).count(),0,'kein falscher Hinweis')
@@ -123,8 +123,8 @@ async function main(){
   // Neuer Service Worker: nur eigene alte Speicher verschwinden
   await p.evaluate(async()=>{await caches.open('andere-app');await caches.open('termwerk-/anderswo/-v1')})
   site.sw='2';site.neu='fünf';await poke(p)
-  await until(p,async()=>{const n=await caches.keys();return n.includes('termwerk-/Termwerkstatt/-v2')&&!n.includes('termwerk-/Termwerkstatt/-v1')},'neuer Speicher')
-  assert.deepEqual((await p.evaluate(()=>caches.keys())).sort(),['andere-app','termwerk-/Termwerkstatt/-v2','termwerk-/anderswo/-v1'])
+  await until(p,async()=>{const n=await caches.keys();return n.includes('termwerk-/termwerk/-v2')&&!n.includes('termwerk-/termwerk/-v1')},'neuer Speicher')
+  assert.deepEqual((await p.evaluate(()=>caches.keys())).sort(),['andere-app','termwerk-/anderswo/-v1','termwerk-/termwerk/-v2'])
   await banner(p).waitFor();assert.equal(await fassung(p),'vier')
   await ready(p);await context.setOffline(true);await p.reload();await app(p);assert.equal(await fassung(p),'fünf')
   await context.setOffline(false);await context.close()

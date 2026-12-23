@@ -2,9 +2,26 @@
 
 **Algebra zum Anfassen.** Eine freie, interaktive Mathematikwerkstatt für den Browser – entwickelt für den Mathematikunterricht, insbesondere am bayerischen Gymnasium.
 
+[**Termwerk im Browser öffnen**](https://tjrschmidbauer.github.io/termwerk/) · [**Anleitung (PDF)**](docs/anleitung.pdf) · [Anleitung als Text](docs/anleitung.md) · [Impressum](https://schmidbauer.io/impressum/) · [Datenschutz](https://schmidbauer.io/datenschutz/)
+
 Ein Projekt von Tobias Schmidbauer · [schmidbauer.io](https://schmidbauer.io)
 
-Termwerk verbindet das Rechnen wie auf einem Schulheft mit einer frei gestaltbaren digitalen Arbeitsfläche. Schülerinnen und Schüler verschieben Terme und Gleichungen, erproben eigene Lösungswege und behalten die einzelnen Rechenschritte im Blick. Die App ist keine automatische Lösungsmaschine: Auch mathematisch zulässige Umwege sollen möglich bleiben.
+![Termwerk mit zwei Rechenwegen auf dem Blatt](docs/images/blatt.png)
+
+Termwerk verbindet das Rechnen wie auf einem Schulheft mit einer frei gestaltbaren digitalen Arbeitsfläche. Schülerinnen und Schüler verschieben Terme und Gleichungen, erproben eigene Lösungswege und behalten die einzelnen Rechenschritte im Blick. Die App ist keine automatische Lösungsmaschine: Auch mathematisch zulässige Umwege sollen möglich bleiben. Sie läuft im Browser, ohne Anmeldung und ohne Server.
+
+## Für Lehrkräfte
+
+* [**Anleitung als PDF**](docs/anleitung.pdf): Schnellstart, Bedienung, Üben, Textaufgaben, QR-Codes, Beamer, Sicherung und Checkliste, mit Bildern.
+* [Anleitung als Markdown](docs/anleitung.md): derselbe Text zum Lesen auf GitHub.
+
+## In Bildern
+
+| | |
+|---|---|
+| ![Textaufgabe in fünf Stufen](docs/images/textstufen.png) **Vom Text zur Gleichung** in fünf Stufen | ![Beamer-Ansicht mit zwei Wegen](docs/images/beamer.png) **Beamer:** Rechenwege vergleichen |
+| ![Rechenweg als QR-Code](docs/images/qr.png) **Teilen** per QR-Code und Link | ![Übersicht der Rechenwege](docs/images/rechenwege.png) **Rechenwege:** zwei Wege, Einschränkung, Fehlersuche |
+| ![Arbeitsblatt erstellen](docs/images/arbeitsblatt.png) **Arbeitsblätter** mit Musterlösung | ![Aufgabensammlung](docs/images/sammlung.png) **Aufgabensammlung** nach Jahrgang und Lernbereich |
 
 ## Schnellstart
 
@@ -34,7 +51,7 @@ Nicht jede beliebige Geste ist mathematisch zulässig. Die App bietet für erkan
 
 ## Teilen
 
-Eigene Aufgaben, Aufgaben aus der Sammlung, Rechenwege, Textaufgaben, Arbeitsblätter und gelöste Wege lassen sich als QR-Code oder Link weitergeben (**Als QR-Code teilen**). Bei eigenen Aufgaben und gelösten Wegen enthalten Code und Link die Aufgabe selbst. Bei Aufgaben aus der Sammlung, Rechenwegen und Textaufgaben (auch in Arbeitsblättern) verweisen sie auf Aufgaben, die in Termwerk enthalten sind. Es wird nichts hochgeladen. Links aus der lokal geöffneten `index.html` zeigen auf die öffentliche Website <https://tjrschmidbauer.github.io/Termwerkstatt/>. Zum Öffnen den Code mit der Kamera-App scannen oder den Link unter **Lernen → Unterricht → Aufgabe öffnen** einfügen. Auf das Blatt kommt nur, was man antippt.
+Eigene Aufgaben, Aufgaben aus der Sammlung, Rechenwege, Textaufgaben, Arbeitsblätter und gelöste Wege lassen sich als QR-Code oder Link weitergeben (**Als QR-Code teilen**). Bei eigenen Aufgaben und gelösten Wegen enthalten Code und Link die Aufgabe selbst. Bei Aufgaben aus der Sammlung, Rechenwegen und Textaufgaben (auch in Arbeitsblättern) verweisen sie auf Aufgaben, die in Termwerk enthalten sind. Es wird nichts hochgeladen. Links aus der lokal geöffneten `index.html` zeigen auf die öffentliche Website <https://tjrschmidbauer.github.io/termwerk/>. Zum Öffnen den Code mit der Kamera-App scannen oder den Link unter **Lernen → Unterricht → Aufgabe öffnen** einfügen. Auf das Blatt kommt nur, was man antippt.
 
 ## Beamer
 
@@ -157,6 +174,8 @@ Konzeption, didaktische Vorgaben und praktische Erprobung stammen von Tobias Sch
 ## Verwandte Programme
 
 Das Prinzip, Terme direkt zu bewegen, ist auch aus Programmen wie Graspable Math und Algebra Touch bekannt. Termwerk ist ein unabhängiges Projekt und steht in keiner Verbindung zu ihnen.
+
+Diese Seite ist ein privates Angebot und steht in keinem Zusammenhang mit meinem Dienstherrn oder einer Schule. Alle Inhalte, Einschätzungen und Meinungen sind ausschließlich meine persönliche, private Sicht.
 
 ## Lizenz
 

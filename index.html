@@ -610,13 +610,15 @@ const oldRender=render;render=function(){oldRender();document.body.classList.tog
       });
     }
     if (remainder.some(value => !zero(value))) return null;
-    return fromTerms(quotient.map((value, power) => {
+    const parts = quotient.map((value, power) => {
+      if (zero(value)) return null; // kein „0·x“ im Ergebnis
       if (!power) return {a: value, sg: 1};
       const v = V(bottom.variable);
       const x = power === 1 ? v : B('pow', v, N(power));
       return {a: fromFactors([...(Math.abs(value.n) === value.d ? [] : [N(Math.abs(value.n), value.d)]), x]),
         sg: value.n < 0 ? -1 : 1};
-    }).filter(t => !zero(t.a)).reverse());
+    }).filter(Boolean).reverse();
+    return parts.length ? fromTerms(parts) : N(0);
   }
 
   simplify = function(a) {

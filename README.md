@@ -126,7 +126,7 @@ Termwerk befindet sich in aktiver Entwicklung. Es ist für die Erprobung im Unte
 | Mathematik | Der eigene symbolische Rechenkern deckt nicht sämtliche Ausdrücke oder Sonderfälle ab. Definitionsmengen, Vorzeichenwechsel bei Ungleichungen, nicht äquivalente Umformungen und mögliche Scheinlösungen brauchen weitere systematische Tests. |
 | Funktionsanalyse | Graphen und ausgewählte Analysefunktionen sind vorhanden; keine vollständige, verifizierte Kurvendiskussion sämtlicher Funktionstypen. |
 | Direkte Manipulation | Bei dicht stehenden Ausdrücken und verschachtelten Brüchen oder Potenzen können Griff und Ziel mehrdeutig sein. Nicht alle sinnvollen Transformationen werden bereits angeboten. |
-| Handschrift | Lokale, vereinfachte Zeichenerkennung; insbesondere komplexe zweidimensionale Formeln, Brüche, Indizes und uneindeutige Zeichen können falsch erkannt werden. Vorschläge stets prüfen. |
+| Handschrift | Lokale, vereinfachte Zeichenerkennung. Brüche (eine Ebene verschachtelt), Hochzahlen und Wurzeln werden gelesen, gemessen jedoch nur mit künstlich erzeugten Strichen. Indizes werden nicht unterstützt; Zeichen, die sich berühren, und uneindeutige Zeichen können falsch erkannt werden. Vorschläge stets prüfen. |
 | Touch und Layout | Die Fingerbedienung wurde vom Projektinitiator auf seinem iPad positiv beurteilt. Die jüngste visuelle Überarbeitung wurde noch nicht erneut auf realer Hardware geprüft. Kleine Displays, Stiftbedienung, Mehrfinger-Gesten und Safari brauchen weitere Tests. |
 | Didaktik | Lehrplanabdeckung, Aufgabenvielfalt, AFB-Kennzeichnung und Rückmeldungen sind noch nicht flächendeckend fachlich validiert. |
 | Barrierefreiheit | Tastaturbedienung, Screenreader, Fokusführung und Kontraste müssen umfassender geprüft werden. |

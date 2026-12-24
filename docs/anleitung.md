@@ -215,7 +215,7 @@ Nach dem ersten Besuch läuft Termwerk auch ohne Netz. Gibt es eine neue Fassung
 | Ein Gerät zeigt noch die alte Fassung | Seite einmal neu laden oder den Hinweis „neu laden“ antippen. |
 | Installieren wird nicht angeboten | Die Seite muss über https geöffnet sein; auf dem iPad Safari nutzen. |
 | QR-Code lässt sich nicht scannen | **Groß anzeigen** wählen oder weniger Aufgaben teilen. |
-| Handschrift wird falsch erkannt | Vorschlag vor dem Übernehmen prüfen und korrigieren. |
+| Handschrift wird falsch erkannt | Das Zeichen unter **Korrigieren** antippen und einen Vorschlag wählen. Gestrichelt umrandete Zeichen wurden unsicher gelesen. |
 | Fortschritt ist weg | Browserdaten wurden gelöscht; eine Sicherung laden. |
 
 ## Anhang A: Checkliste vor der Stunde

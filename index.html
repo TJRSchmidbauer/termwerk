@@ -1159,7 +1159,7 @@ function twGuess(lines){
 const twShapes=twGuess
 twGuess=function(lines){const res=twShapes(lines),k=lines.length===1&&res.length?twStraight(lines[0]):null;return k?[[k,0],...res.filter(r=>r[0]!==k)].slice(0,4):res}
 function twPen(){let input=$('#entry'),pad=$('#penCanvas'),ctx=pad.getContext('2d'),lines=[],down=false;let pt=e=>{let r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height]};function clear(){lines=[];ctx.clearRect(0,0,pad.width,pad.height);$('#guesses').replaceChildren()}$('#clearPen').onclick=clear;pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);lines.push([pt(e)]);down=true};pad.onpointermove=e=>{if(!down)return;let a=lines.at(-1),p=pt(e);ctx.beginPath();ctx.moveTo(...a.at(-1));ctx.lineTo(...p);ctx.strokeStyle='#2e2a28';ctx.lineWidth=4;ctx.lineCap='round';ctx.stroke();a.push(p)};pad.onpointerup=pad.onpointercancel=()=>{down=false;let g=$('#guesses');g.replaceChildren();for(let [k] of twGuess(lines)){let b=document.createElement('button');b.textContent=k;b.onclick=()=>{input.setRangeText(k,input.selectionStart,input.selectionEnd,'end');input.oninput();clear()};g.append(b)}}}
-const twEntry=entry;entry=function(...args){twEntry(...args);$('#preview').insertAdjacentHTML('afterend','<details class="pen"><summary>Handschrift · Einzelzeichen</summary><p>Schreibe eine Ziffer, x oder ein Rechenzeichen. Tippe den passenden Vorschlag an. Für Potenzen nutze die Tastatur.</p><canvas id="penCanvas" width="300" height="160" style="width:min(100%,300px);touch-action:none;border:1px dashed #a0502c;background:#fbf4ec"></canvas><div class="inline"><span id="guesses"></span><button id="clearPen">Neu schreiben</button></div></details>');twPen()}
+const twEntry=entry;entry=function(...args){twEntry(...args);$('#preview').insertAdjacentHTML('afterend','<details class="pen"><summary>Handschrift · Einzelzeichen</summary><p>Schreibe eine Ziffer, x oder ein Rechenzeichen. Tippe den passenden Vorschlag an.</p><canvas id="penCanvas" width="300" height="160" style="width:min(100%,300px);touch-action:none;border:1px dashed #a0502c;background:#fbf4ec"></canvas><div class="inline"><span id="guesses"></span><button id="clearPen">Neu schreiben</button></div></details>');twPen()}
 function twShare(i){download('Aufgabe.json',JSON.stringify({title:state.custom[i].title,blocks:[],settings:defaults,custom:[state.custom[i]],ink:[],progress:{}}),'application/json')}
 const twPageTeacher=twTeacher
 twTeacher=function(i=-1){twPageTeacher(i);document.querySelectorAll('.maker').forEach(form=>form.querySelector('input').focus());let list=document.querySelectorAll('.viewpage article')[1];if(list)Array.from(list.querySelectorAll('button')).filter(b=>b.textContent==='Bearbeiten').forEach((el,j)=>el.insertAdjacentHTML('afterend',btn('Nur Aufgabe exportieren','twShare('+j+')')))}
@@ -1202,11 +1202,36 @@ function sysReset(){sysResult=null;sysIndex=0;$('#sysLines').innerHTML='';$('#sy
 function sysAdvance(all=false){let el=$('#sysLines');try{let a=$('#sysI').value,b=$('#sysII').value;if(!sysResult)sysResult=systemSteps(a,b,$('#sysMethod').value,$('#sysVar').value);let lines=sysResult.lines;if(sysIndex===lines.length&&!all){let p=placement();checkpoint();let note={...p,id:uid(),kind:'note',text:[a,b,...lines.map(l=>l.join('\n'))].join('\n\n')};state.blocks.push(note);active=note.id;closeModal();render();scrollActive();save();return}sysIndex=all?lines.length:Math.min(lines.length,sysIndex+1);el.innerHTML=lines.slice(0,sysIndex).map(([t,s])=>'<section><b>'+esc(t)+'</b><div>'+esc(s)+'</div></section>').join('');$('#sysNext').textContent=sysIndex===lines.length?'Als Notiz aufs Blatt':'Nächster Schritt';$('#sysNext').scrollIntoView({block:'nearest'})}catch(e){el.textContent=e.message}}
 const rawCombine=combine;combine=function(a,b){openModal('Gleichungen verbinden','Wähle den nächsten Schritt.',btn('System lösen','sysOpen(find(\''+a.id+'\'),find(\''+b.id+'\'))')+btn('Zeilen kombinieren','rawCombine(find(\''+a.id+'\'),find(\''+b.id+'\'))'),null)}
 Object.assign(twPatterns,{y:'11 45 81 49 29','*':'15 95/22 88/28 82','2':'13 31 71 83 75 19 89','1':'25 51 59','7':'11 91 39/35 75'})
+//<tw
+// Vorschläge je Zeichen zum Antippen; unsichere Zeichen sind gestrichelt umrandet
+const TW_SIMILAR={'0':['6','8','9'],'1':['7','/','(',')'],'2':['7','='],'3':['8','5','9'],'4':['9','+','y'],'5':['6','3','8'],'6':['0','5','8'],'7':['1','2','>'],'8':['3','0','9'],'9':['4','8','3'],x:['·','y','+'],y:['x','4','9'],'+':['x','4','·'],'-':['=','^'],'=':['-','2'],'(':['1','<','/'],')':['1','>','/'],'/':['1',')','('],'<':['(','4'],'>':[')','7'],'·':[',','x','+'],',':['·','1'],'^':['<','-'],'√':['7','1']}
+function twChoices(box,groups,change){
+ const chips=[],panel=document.createElement('div'),all=[...'0123456789xy+-·,/=()^<>√']
+ box.replaceChildren();panel.className='twAlt';panel.hidden=true;panel.style.cssText='flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:#fbdfc8;border-radius:9px'
+ const key=(text,label,act)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);b.style.cssText='min-width:44px;min-height:44px;font:19px Georgia,serif';b.onclick=act;return b}
+ const hide=()=>{panel.hidden=true;panel.style.display='none';for(const c of chips)c.setAttribute('aria-expanded','false')}
+ const open=(i,full)=>{
+  const chip=chips[i],g=groups[i],list=full?all:[...new Set([...g,...TW_SIMILAR[chip.value]||[]])].slice(0,7)
+  const pick=k=>{chip.value=chip.textContent=k;chip.style.border='';hide();change()}
+  panel.replaceChildren(...list.map(k=>{const b=key(k,'Zeichen '+(i+1)+' als '+k,()=>pick(k));if(k===chip.value)b.className='on';return b}))
+  if(!full)panel.append(key('…','Alle Zeichen zeigen',()=>open(i,true)))
+  panel.append(key('✕','Zeichen '+(i+1)+' entfernen',()=>pick('')))
+  panel.hidden=false;panel.style.display='flex';chips.forEach((c,j)=>c.setAttribute('aria-expanded',String(j===i)))
+ }
+ groups.forEach((g,i)=>{
+  const chip=key(g[0],'Zeichen '+(i+1),()=>chip.getAttribute('aria-expanded')==='true'?hide():open(i))
+  chip.value=g[0];chip.setAttribute('aria-expanded','false');if(g.unsure){chip.style.border='2px dashed #a0502c';chip.title='Unsicher gelesen'}
+  chips.push(chip);box.append(chip)
+ })
+ box.append(panel);hide()
+ return ()=>chips.map(c=>c.value).join('')
+}
+//tw>
 function linePen(target){let strokes=[],cur,canvas=$('#lineInk'),c=canvas.getContext('2d'),out=$('#lineOut');let point=e=>{let r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}
 function paint(){c.clearRect(0,0,canvas.width,canvas.height);c.lineWidth=4;c.lineCap='round';c.strokeStyle='#2e2a28';for(let l of strokes){c.beginPath();for(let p of l)c.lineTo(...p);c.stroke()}}
-function guess(){let gs=lineGuess(strokes);out.innerHTML=gs.map((g,i)=>'<select aria-label="Zeichen '+(i+1)+'">'+[...new Set([...g,...Object.keys(twPatterns)])].map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>').join('');out.onchange=()=>$('#lineText').value=[...out.children].map(s=>s.value).join('');out.onchange()}
+function guess(){const read=twChoices(out,ink7Read(strokes),()=>$('#lineText').value=read());$('#lineText').value=read()}
 canvas.onpointerdown=e=>{if(cur!=null)return;canvas.setPointerCapture(e.pointerId);cur=e.pointerId;strokes.push([point(e)])};canvas.onpointermove=e=>{if(cur!==e.pointerId)return;strokes.at(-1).push(point(e));paint()};canvas.onpointerup=canvas.onpointercancel=e=>{if(e.pointerId===cur){cur=null;guess()}};$('#lineUndo').onclick=()=>{strokes.pop();paint();guess()};$('#lineClear').onclick=()=>{strokes=[];paint();guess()};$('#lineUse').onclick=()=>{let s=$('#lineText').value;if(!s)return;target.setRangeText(s,target.selectionStart,target.selectionEnd,'end');target.dispatchEvent(new Event('input',{bubbles:true}));$('#lineClear').click();$('#lineDetails').open=false}}
-function attachInk(target){$('#lineDetails')?.remove();(target.closest('label')||target).insertAdjacentHTML('afterend','<details id="lineDetails"><summary>Mit Stift schreiben</summary><p>Eine Zeile mit Abstand zwischen Zeichen schreiben. Vorschläge prüfen und bei Bedarf ändern.</p><canvas id="lineInk" width="640" height="180"></canvas><div id="lineOut"></div><input id="lineText" aria-label="Erkennung korrigieren" type="text"><div class="inline"><button id="lineUndo">Strich zurück</button><button id="lineClear">Löschen</button><button id="lineUse" class="primary">Einfügen</button></div></details>');linePen(target)}
+function attachInk(target){$('#lineDetails')?.remove();(target.closest('label')||target).insertAdjacentHTML('afterend','<details id="lineDetails"><summary>Mit Stift schreiben</summary><p>Eine Zeile schreiben, auch mit Brüchen, Hochzahlen und Wurzeln. Zeichen antippen, um andere Vorschläge zu sehen.</p><canvas id="lineInk" width="640" height="180"></canvas><div id="lineOut" style="display:flex;flex-wrap:wrap;gap:4px"></div><input id="lineText" aria-label="Erkennung korrigieren" type="text"><div class="inline"><button id="lineUndo">Strich zurück</button><button id="lineClear">Löschen</button><button id="lineUse" class="primary">Einfügen</button></div></details>');linePen(target)}
 const preInk=entry;entry=function(...a){preInk(...a);attachInk($('#entry'))}
 const preSys=sysOpen;sysOpen=function(...a){preSys(...a);for(let k of ['I','II']){let el=$('#sys'+k);el.parentElement.insertAdjacentHTML('afterend','<button id="write'+k+'">Schreiben · '+k+'</button>');$('#write'+k).onclick=()=>{attachInk(el);$('#lineDetails').open=true}}}
 let pane=false
@@ -1773,30 +1798,27 @@ render=function(){
  #ink7bar #ink7text{flex:1;min-width:105px;width:210px;font-size:19px;padding:7px;min-height:44px}
  #ink7bar button{font-size:15px;min-height:44px;padding:5px 10px}
  #ink7bar #ink7hint{padding:3px 5px;color:#62544b;max-width:min(100%,520px);overflow-wrap:anywhere}
- #ink7bar #ink7symbols{display:flex;gap:4px;max-width:min(86vw,540px);overflow:auto}
- #ink7bar select{padding:4px;min-height:42px;width:auto;flex-shrink:0;font:19px Georgia}
+ #ink7bar #ink7symbols{display:flex;flex-wrap:wrap;gap:4px;max-width:min(86vw,540px)}
  #ink7bar [hidden]{display:none!important}
  @media(max-width:550px){#ink7bar{width:calc(100vw - 16px)}#ink7bar button{font-size:14px;padding:5px 8px}#ink7bar #ink7text{width:120px}}
  @media print{#ink7bar{display:none!important}}
  </style><div class="inkrow" id="ink7line" hidden><input id="ink7text" aria-label="Erkannten Term bearbeiten" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="primary" id="ink7apply">Übernehmen</button></div><div id="ink7symbols" hidden></div><div id="ink7hint" aria-live="polite"></div><div class="inkrow"><button id="ink7undo">↶ Strich</button><button id="ink7fix">Korrigieren</button><button id="ink7note">Als Skizze</button><button id="ink7exit">Stift aus</button></div>`
  document.body.append(bar)
  const draft=()=>state.ink.filter(l=>l.batch7===batch),input=$('#ink7text'),syms=$('#ink7symbols'),hint=$('#ink7hint'),line=$('#ink7line')
- const token=()=>Array.from(syms.children).map(x=>x.value).join('')
+ let token=()=>''
  function update(){
   if(!bar.isConnected||stroke)return
   let strokes=draft();syms.replaceChildren();syms.hidden=true;
   line.hidden=!strokes.length;$('#ink7undo').disabled=$('#ink7note').disabled=$('#ink7fix').disabled=!strokes.length
-  if(!strokes.length){input.value='';hint.textContent='Auf das Blatt schreiben · Abstand zwischen Zeichen lassen';return}
+  if(!strokes.length){input.value='';hint.textContent='Auf das Blatt schreiben · Zeichen nicht berühren lassen';return}
   let cut=strokes.length-2;while(cut>=0&&strokes[cut].manual8===undefined)cut--
   if(strokes.at(-1).manual8!==undefined)cut=strokes.length-1;let entries=ink7Read(strokes.slice(cut+1).map(s=>s.points))
   if(cut>=0)entries=[...Array.from(strokes[cut].manual8,k=>[k]),...entries]
-  for(let [i,g] of entries.entries()){
-   let digit=document.createElement('select');digit.setAttribute('aria-label','Zeichen '+(i+1));for(let k of new Set([...g,...'0123456789xy+-·/=()^,<>']))digit.add(new Option(k,k));syms.append(digit)
-  }
-  input.value=strokes.at(-1).manual8??token();hint.textContent='Vorschlag prüfen oder weiterschreiben.'
+  token=twChoices(syms,entries,()=>{input.value=token();input.oninput();hint.textContent='Korrektur prüfen und übernehmen.'})
+  const unsure=entries.some(g=>g.unsure);syms.hidden=!unsure
+  input.value=strokes.at(-1).manual8??token();hint.textContent=unsure?'Gestrichelte Zeichen prüfen: antippen und Vorschlag wählen.':'Vorschlag prüfen oder weiterschreiben.'
  }
  input.oninput=()=>{let s=draft().at(-1);if(s){s.manual8=input.value;save()}}
- syms.onchange=()=>{input.value=token();input.oninput();hint.textContent='Korrektur prüfen und übernehmen.'}
  $('#ink7fix').onclick=()=>{syms.hidden=!syms.hidden}
  $('#ink7exit').onclick=()=>startInk7()
  $('#ink7undo').onclick=()=>{let s=draft().at(-1);if(!s)return;clearTimeout(ink7Timer);checkpoint();state.ink.splice(state.ink.indexOf(s),1);paint();save();update()}

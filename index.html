@@ -5588,6 +5588,298 @@ blockHTML=function(b){
  let probe='';try{probe=probeHTML(b)}catch{} // außerhalb des exakten Rechenbereichs: keine Probe
  return probe?html.replace(/<\/article>$/,()=>probe+'</article>'):html
 }
+// ---------- Kurvendiskussion für ganzrationale und gebrochen-rationale Funktionen ----------
+// Gerechnet wird mit exakten Brüchen (BigInt). Nullstellen werden mit Sturm-Ketten sicher gezählt und getrennt;
+// exakt angegeben werden rationale Werte und Wurzeln aus quadratischen Faktoren, alles andere mit ≈.
+const kvAbs=a=>a<0n?-a:a, kvGcd=(a,b)=>{a=kvAbs(a);b=kvAbs(b);while(b)[a,b]=[b,a%b];return a}
+const kQ=(n,d=1n)=>{if(d<0n){n=-n;d=-d}const g=kvGcd(n,d)||1n;return [n/g,d/g]}
+const kAdd=(a,b)=>kQ(a[0]*b[1]+b[0]*a[1],a[1]*b[1]), kNeg=a=>[-a[0],a[1]], kSub=(a,b)=>kAdd(a,kNeg(b)), kMul=(a,b)=>kQ(a[0]*b[0],a[1]*b[1]), kDiv=(a,b)=>kQ(a[0]*b[1],a[1]*b[0])
+const kSign=a=>a[0]>0n?1:a[0]<0n?-1:0, kNum=a=>{let [n,d]=a;const big=1n<<900n;while(kvAbs(n)>big||d>big){n>>=64n;d>>=64n}return Number(n)/Number(d)}
+// Polynome: Koeffizienten von x^0 an, ohne führende Nullen; [] ist das Nullpolynom
+const kTrim=p=>{while(p.length&&!p.at(-1)[0])p.pop();return p}
+const kPadd=(a,b)=>kTrim(Array.from({length:Math.max(a.length,b.length)},(_,i)=>kAdd(a[i]??[0n,1n],b[i]??[0n,1n])))
+const kPscale=(a,c)=>kTrim(a.map(x=>kMul(x,c)))
+const kPsub=(a,b)=>kPadd(a,kPscale(b,[-1n,1n]))
+function kPmul(a,b){if(!a.length||!b.length)return [];if(a.length+b.length>26)throw Error('Der Grad ist zu hoch.');const r=Array.from({length:a.length+b.length-1},()=>[0n,1n]);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]=kAdd(r[i+j],kMul(x,y))));return kTrim(r)}
+function kPdivmod(a,b){const r=a.slice(),q=Array.from({length:Math.max(0,a.length-b.length+1)},()=>[0n,1n]);while(r.length>=b.length&&r.length){const k=r.length-b.length,c=kDiv(r.at(-1),b.at(-1));q[k]=c;b.forEach((y,i)=>r[i+k]=kSub(r[i+k],kMul(c,y)));r.pop();kTrim(r)}return [kTrim(q),r]}
+// ganzzahlig und teilerfremd, nur mit positivem Faktor (die Vorzeichen bleiben)
+function kPrim(p){if(!p.length)return p;let l=1n,g=0n;for(const [,d] of p)l=l/kvGcd(l,d)*d;const z=p.map(([n,d])=>n*(l/d));for(const c of z)g=kvGcd(g,c);return z.map(c=>[c/g,1n])}
+// Rest ganzzahlig (nur mit positiven Faktoren erweitert), gekürzt; a und b haben ganze Koeffizienten
+function kPrem(a,b){
+ const r=a.map(c=>c[0]),lead=b.at(-1)[0],m=kvAbs(lead),sg=lead<0n?-1n:1n
+ while(r.length>=b.length){const k=r.length-b.length,c=sg*r.at(-1);for(let i=0;i<r.length;i++)r[i]*=m;for(let i=0;i<b.length;i++)r[i+k]-=c*b[i][0];r.pop();while(r.length&&!r.at(-1))r.pop()}
+ let g=0n;for(const c of r)g=kvGcd(g,c);return r.map(c=>[c/g,1n])
+}
+function kPgcd(a,b){a=kPrim(a);b=kPrim(b);while(b.length)[a,b]=[b,kPrem(a,b)];if(a.length&&kSign(a.at(-1))<0)a=kPscale(a,[-1n,1n]);return a}
+const kPder=p=>p.slice(1).map((c,i)=>kMul(c,[BigInt(i+1),1n]))
+const kPval=(p,x)=>p.reduceRight((s,c)=>kAdd(kMul(s,x),c),[0n,1n])
+const kSqfree=p=>p.length<2?[[1n,1n]]:kPrim(kPdivmod(p,kPgcd(p,kPder(p)))[0])
+// Zerlegung nach Vielfachheit (Yun): p = c · ∏ g[m]^m
+function kFactors(p){const out=[];if(p.length<2)return out;let c=kPgcd(p,kPder(p)),w=kPdivmod(p,c)[0],m=1;while(w.length>1){const y=kPgcd(w,c),g=kPdivmod(w,y)[0];if(g.length>1)out.push([m,kPrim(g)]);w=y;c=kPdivmod(c,y)[0];m++}return out}
+function kSturm(p){const s=[kPrim(p),kPrim(kPder(p))];while(s.at(-1).length>1){const r=kPrem(s.at(-2),s.at(-1));if(!r.length)break;s.push(r.map(kNeg))}return s}
+// Vorzeichen eines Polynoms mit ganzen Koeffizienten an der Stelle n/d
+const kAt=(p,[n,d])=>{let s=0n,f=1n;for(let i=p.length-1;i>=0;i--){s=s*n+p[i][0]*f;f*=d}return s>0n?1:s<0n?-1:0}
+const kVar=(s,x)=>{let last=0,n=0;for(const p of s){const v=kAt(p,x);if(v){if(last&&v!==last)n++;last=v}}return n}
+const kMid=(a,b)=>kMul(kAdd(a,b),[1n,2n])
+const kLess=(a,b)=>a[0]*b[1]<b[0]*a[1]
+// Alle reellen Nullstellen eines quadratfreien Polynoms, aufsteigend, je als Intervall (lo; hi] oder exakter Wert
+function kRoots(p){
+ if(p.length<2)return []
+ const s=kSturm(p),lead=kvAbs(p.at(-1)[0]);let bound=2n;while(p.some(c=>kvAbs(c[0])>=(bound-1n)*lead))bound*=2n
+ const out=[],tiny=1n<<BigInt(Math.max(100,2*lead.toString(2).length+40))
+ const split=(lo,hi,vlo,vhi)=>{
+  if(vlo===vhi)return
+  if(vlo-vhi>1){const m=kMid(lo,hi),vm=kVar(s,m);split(lo,m,vlo,vm);split(m,hi,vm,vhi);return}
+  const sh=kAt(p,hi);if(!sh){out.push({lo:hi,hi});return}
+  for(let i=0;i<800;i++){const w=kSub(hi,lo);if(w[0]*tiny<w[1])break;const m=kMid(lo,hi),v=kAt(p,m);if(!v){lo=hi=m;break}if(v===sh)hi=m;else lo=m}
+  out.push({lo,hi})
+ }
+ split([-bound,1n],[bound,1n],kVar(s,[-bound,1n]),kVar(s,[bound,1n]))
+ return out
+}
+const kRound=([n,d])=>{const t=2n*n+d,u=2n*d;let q=t/u;if(t%u<0n)q--;return q}
+function kSqrtInt(n){if(n<2n)return n;let x=BigInt(Math.floor(Math.sqrt(Number(n))));if(x<1n)x=1n;for(let i=0;i<200;i++){const y=(x+n/x)>>1n;if(y===x||y===x+1n&&x*x<=n)break;x=y}while(x*x>n)x--;while((x+1n)*(x+1n)<=n)x++;return x}
+// √n = f·√r
+function kSurd(n){let f=1n,r=n;for(let k=2n;k*k<=r&&k<100000n;k++)while(r%(k*k)===0n){r/=k*k;f*=k}const w=kSqrtInt(r);if(w*w===r){f*=w;r=1n}return [f,r]}
+// Exakte Darstellung: {a,b,c} bedeutet a + b·√c
+function kExact(M,roots){
+ const L=kvAbs(M.at(-1)[0])
+ for(const r of roots){r.x=kMid(r.lo,r.hi);const c=kQ(kRound(kMul(r.x,[L,1n])),L);if(!kAt(M,c)&&!kLess(c,r.lo)&&!kLess(r.hi,c)){r.lo=r.hi=r.x=c;r.ex={a:c,b:[0n,1n],c:0n}}}
+ for(let i=0;i<roots.length;i++)for(let j=i+1;j<roots.length;j++){
+  const u=roots[i],v=roots[j];if(u.ex||v.ex)continue
+  const S=kQ(kRound(kMul(kAdd(u.x,v.x),[L,1n])),L),P=kQ(kRound(kMul(kMul(u.x,v.x),[L,1n])),L)
+  const Q=[P,kNeg(S),[1n,1n]];if(kPdivmod(M,Q)[1].length)continue
+  // Beim Runden kann ein anderer quadratischer Faktor getroffen werden: u und v müssen selbst seine Nullstellen sein
+  const I=kPrim(Q);if([u,v].some(r=>kAt(I,r.lo)*kAt(I,r.hi)>0))continue
+  const D=kSub(kMul(S,S),kMul(P,[4n,1n]));if(kSign(D)<=0)continue
+  const [f,c]=kSurd(D[0]*D[1]);if(c===1n)continue
+  const a=kMul(S,[1n,2n]),b=kQ(f,2n*D[1]);u.ex={a,b:kNeg(b),c};v.ex={a,b,c}
+ }
+}
+const kMinus=s=>s.replace(/-/g,'−')
+const kDec=v=>{if(!v)return '0';const a=Math.abs(v);let s=a<0.0005||a>=1e7?v.toPrecision(3):String(Math.round(v*1000)/1000);return kMinus(s.replace('.',','))}
+const kFrac=([n,d])=>kMinus(d===1n?String(n):n+'/'+d)
+function kSurdText({a,b,c}){
+ if(!kSign(b))return kFrac(a)
+ const d=a[1]/kvGcd(a[1],b[1])*b[1],A=a[0]*(d/a[1]),B=b[0]*(d/b[1]),root=(kvAbs(B)===1n?'':kvAbs(B))+'√'+c
+ const top=A?A+(B<0n?' − ':' + ')+root:(B<0n?'−':'')+root
+ return kMinus(d===1n?top:(A?'('+top+')':top)+'/'+d)
+}
+// Wert f(x) = p(x)/q(x): exakt in Q(√c), sonst gerundet
+function kValue(p,q,r){
+ if(!r.ex){const v=kNum(kDiv(kPval(p,r.x),kPval(q,r.x)));return {v,t:kDec(v),exact:false}}
+ const {a,b,c}=r.ex,C=[c,1n],zero=[0n,1n]
+ const ev=P=>P.reduceRight(([s,t],k)=>[kAdd(kAdd(kMul(s,a),kMul(kMul(t,b),C)),k),kAdd(kMul(s,b),kMul(t,a))],[zero,zero])
+ const [n1,n2]=ev(p),[d1,d2]=ev(q),nn=kSub(kMul(d1,d1),kMul(kMul(d2,d2),C))
+ const u=kDiv(kSub(kMul(n1,d1),kMul(kMul(n2,d2),C)),nn),w=kDiv(kSub(kMul(n2,d1),kMul(n1,d2)),nn)
+ const v=kNum(u)+kNum(w)*Math.sqrt(Number(c)),t=kSurdText({a:u,b:w,c})
+ // sehr lange Wurzelausdrücke helfen niemandem
+ return t.length>40?{v,t:kDec(v),exact:false}:{v,t,exact:true}
+}
+function kPtext(p){
+ if(!p.length)return '0'
+ let out=''
+ for(let i=p.length-1;i>=0;i--){const [n,d]=p[i];if(!n)continue;const a=kFrac([kvAbs(n),d]),x=i?'x'+(i>1?[...String(i)].map(z=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[z]).join(''):''):'';const body=!i?a:a==='1'?x:d===1n?a+x:'('+a+')'+x;out+=out?(n<0n?' − ':' + ')+body:(n<0n?'−':'')+body}
+ return out
+}
+// Term → Bruch zweier Polynome; excl sammelt alles, was nicht null werden darf
+function kRational(a){
+ const one=[[1n,1n]],out=(p,q=one,excl=[])=>({p,q,excl})
+ const inv=f=>{if(!f.p.length)throw Error('Der Nenner ist für jedes x gleich null.');return out(f.q,f.p,[...f.excl,f.p])}
+ const times=(f,g)=>out(kPmul(f.p,g.p),kPmul(f.q,g.q),[...f.excl,...g.excl])
+ function walk(a){
+  a=un(a)
+  if(is(a,'n'))return out(kTrim([kQ(BigInt(a.n),BigInt(a.d))]))
+  if(is(a,'v')){if(a.v!=='x')throw Error(a.v==='π'?'π wird nicht unterstützt: Die Kurvendiskussion rechnet nur mit Brüchen.':'Nur die Variable x wird unterstützt.');return out([[0n,1n],[1n,1n]])}
+  if(is(a,'neg')){const f=walk(a.a);return out(kPscale(f.p,[-1n,1n]),f.q,f.excl)}
+  if(is(a,'add')||is(a,'sub')){const f=walk(a.a),g=walk(a.b),same=f.q.length===g.q.length&&!kPsub(f.q,g.q).length,x=same?f.p:kPmul(f.p,g.q),y=same?g.p:kPmul(g.p,f.q);return out(a.t==='add'?kPadd(x,y):kPsub(x,y),same?f.q:kPmul(f.q,g.q),[...f.excl,...g.excl])}
+  if(is(a,'mul'))return times(walk(a.a),walk(a.b))
+  if(is(a,'div'))return times(walk(a.a),inv(walk(a.b)))
+  if(is(a,'pow')){
+   const e=num(a.b);if(!e||e.d!==1)throw Error('Hochzahlen müssen feste ganze Zahlen sein (keine Wurzel- oder Exponentialfunktionen).')
+   if(Math.abs(e.n)>8)throw Error('Der Grad ist zu hoch.')
+   let f=walk(a.a);if(e.n<=0&&!f.p.length)throw Error('Nicht definierte Potenz.')
+   if(!e.n)return out(one,one,[...f.excl,f.p])
+   if(e.n<0)f=inv(f)
+   let r=out(one);for(let i=0;i<Math.abs(e.n);i++)r=times(r,f);return r
+  }
+  if(is(a,'sqrt')||is(a,'abs')){const n=num(a);if(n)return walk(n)}
+  const name={sqrt:'Wurzelfunktionen',abs:'Betragsfunktionen',sin:'Trigonometrische Funktionen',cos:'Trigonometrische Funktionen',tan:'Trigonometrische Funktionen',ln:'Logarithmusfunktionen',log:'Logarithmusfunktionen'}[a.t]||'Dieser Funktionstyp'
+  throw Error(name+(a.t==='pm'?' wird':' werden')+' noch nicht unterstützt.')
+ }
+ return walk(a)
+}
+const kvCache=new Map()
+function kurve(expr){
+ if(!kvCache.has(expr)){
+  let r
+  try{r=kurveCompute(expr)}catch(e){r={ok:false,reason:e instanceof RangeError||/exakten Rechenbereich/.test(e.message)?'Die Zahlen sind zu groß. Ich kann das nicht sicher bestimmen.':e.message}}
+  if(kvCache.size>40)kvCache.clear()
+  kvCache.set(expr,r)
+ }
+ return kvCache.get(expr)
+}
+function kurveCompute(expr){
+ const e=parse(expr),f=kRational(e.r?e.h:e.l)
+ const all=[f.p,f.q,...f.excl]
+ if(all.some(p=>p.some(([n,d])=>kvAbs(n)>10n**12n||d>10n**12n)))throw Error('Die Zahlen sind zu groß. Ich kann das nicht sicher bestimmen.')
+ const g=kPgcd(f.p,f.q)
+ let p=kPdivmod(f.p,g)[0],q=kPdivmod(f.q,g)[0]
+ const norm=kDiv(kPrim(q).at(-1),q.at(-1)),sg=kSign(q.at(-1))
+ p=kPscale(p,kMul(norm,[BigInt(sg),1n]));q=kPscale(q,kMul(norm,[BigInt(sg),1n]))
+ const rational=q.length>1,limit=rational?2:4
+ for(const P of [p,q])if(P.length-1>limit){
+  const fs=kFactors(P);let found=0
+  for(const [m,h] of fs){const rs=kRoots(h);kExact(h,rs);found+=m*rs.filter(r=>r.ex&&!r.ex.c).length}
+  if(found<P.length-1||P.length>9)throw Error(rational?'Unterstützt werden Zähler und Nenner bis Grad 2 (höher nur, wenn alle Nullstellen rational sind).':'Unterstützt werden ganzrationale Funktionen bis Grad 4 (höher nur, wenn alle Nullstellen rational sind).')
+ }
+ const n1=kPsub(kPmul(kPder(p),q),kPmul(p,kPder(q))),n2=kPsub(kPmul(kPder(n1),q),kPscale(kPmul(n1,kPder(q)),[2n,1n]))
+ const domain=f.excl.reduce((a,x)=>kPmul(a,kSqfree(x)),[[1n,1n]])
+ let M=[[1n,1n]]
+ for(const P of [domain,p,q,n1,n2]){const h=kSqfree(P);M=kPrim(kPmul(M,kPdivmod(h,kPgcd(h,M))[0]))}
+ const roots=kRoots(M);kExact(M,roots)
+ const multi=P=>{const fs=kFactors(P).map(([m,h])=>[m,h,kSturm(h)]);return r=>{for(const [m,h,s] of fs)if(r.lo===r.hi?!kAt(h,r.x):kVar(s,r.lo)>kVar(s,r.hi))return m;return 0}}
+ const mD=multi(domain),mP=multi(p),mQ=multi(q),m1=multi(n1),m2=multi(n2)
+ // Probepunkte zwischen den besonderen Stellen
+ const tests=roots.length?[kSub(roots[0].x,[1n,1n]),...roots.slice(1).map((r,i)=>kMid(roots[i].x,r.x)),kAdd(roots.at(-1).x,[1n,1n])]:[[0n,1n]]
+ const signAt=(P,i)=>kSign(kPval(P,tests[i]))
+ roots.forEach((r,i)=>{
+  r.v=kNum(r.x);r.t=r.ex?kSurdText(r.ex):kDec(r.v)
+  r.out=mD(r)>0;r.pole=mQ(r);r.zero=mP(r);r.d1=r.pole?0:m1(r);r.d2=r.pole?0:m2(r);r.i=i
+ })
+ const at=r=>(r.ex?'x = ':'x ≈ ')+r.t
+ const point=(r,kind)=>{const y=kValue(p,q,r);return {x:r.v,xt:r.t,xe:!!r.ex,y:y.v,yt:y.t,ye:y.exact,kind}}
+ const pt=(P,name)=>name+'('+(P.xe?'':'≈ ')+P.xt+' | '+(P.ye?'':'≈ ')+P.yt+')'
+ const data={excluded:[],holes:[],poles:[],zeros:[],extrema:[],saddles:[],inflections:[],mono:[],curvature:[],symmetry:'none',asym:null,limits:[],yint:null,p:p.map(kNum),q:q.map(kNum),constant:!n1.length,isZero:!p.length}
+ const sections=[],add=(key,title,lines)=>sections.push({key,title,lines:lines.length?lines:['keine']})
+ const points=[]
+ // Definitionsmenge
+ const gaps=roots.filter(r=>r.out)
+ data.excluded=gaps.map(r=>({x:r.v,t:r.t,exact:!!r.ex}))
+ const dl=[gaps.length?'D = ℝ ∖ {'+gaps.map(r=>(r.ex?'':'≈ ')+r.t).join('; ')+'}':'D = ℝ']
+ if(f.excl.some(x=>x.length>1)&&(g.length>1||gaps.some(r=>!r.pole)))dl.push('Außerhalb der Lücken gilt gekürzt: f(x) = '+(q.length>1?'('+kPtext(p)+') / ('+kPtext(q)+')':kPtext(kPscale(p,kDiv([1n,1n],q[0])))))
+ add('domain','Definitionsmenge',dl)
+ // Symmetrie: f(−x) = ±f(x) und D symmetrisch
+ const mirror=P=>P.map((c,i)=>i%2?kNeg(c):c),dm=mirror(domain)
+ const shared=multi(kPgcd(domain,dm)),symD=roots.every(r=>!r.out||shared(r))
+ if(symD&&!kPsub(kPmul(mirror(p),q),kPmul(p,mirror(q))).length)data.symmetry='even'
+ if(symD&&!kPadd(kPmul(mirror(p),q),kPmul(p,mirror(q))).length)data.symmetry=data.symmetry==='even'?'both':'odd'
+ add('symmetry','Symmetrie',[{even:'f(−x) = f(x): achsensymmetrisch zur y-Achse.',odd:'f(−x) = −f(x): punktsymmetrisch zum Ursprung.',both:'f(x) = 0: symmetrisch zur y-Achse und zum Ursprung.',none:'Weder achsensymmetrisch zur y-Achse noch punktsymmetrisch zum Ursprung.'}[data.symmetry]])
+ // Nullstellen und Achsen
+ const zl=[]
+ if(!p.length)zl.push('f(x) = 0 für jedes x aus D.')
+ else for(const r of roots)if(r.zero&&!r.out){data.zeros.push({x:r.v,t:r.t,exact:!!r.ex,mult:r.zero});zl.push(at(r)+': '+({1:'einfache',2:'doppelte',3:'dreifache',4:'vierfache'}[r.zero]||r.zero+'-fache')+' Nullstelle, '+(r.zero%2?'mit':'ohne')+' Vorzeichenwechsel');points.push({x:r.v,y:0,kind:'N'})}
+ add('zeros','Nullstellen',zl)
+ const axis=[]
+ if(!kSign(kPval(domain,[0n,1n])))axis.push('y-Achse: kein Schnittpunkt, denn x = 0 gehört nicht zu D.')
+ else{const y=kValue(p,q,{x:[0n,1n],ex:{a:[0n,1n],b:[0n,1n],c:0n}});data.yint={y:y.v,t:y.t};axis.push('y-Achse: S_y(0 | '+(y.exact?'':'≈ ')+y.t+')');points.push({x:0,y:y.v,kind:'Y'})}
+ axis.push(!p.length?'x-Achse: Der Graph liegt auf der x-Achse.':data.zeros.length?'x-Achse: '+data.zeros.map((z,i)=>'N'+(data.zeros.length>1?'₁₂₃₄₅₆₇₈'[i]:'')+'('+(z.exact?'':'≈ ')+z.t+' | 0)').join(', '):'x-Achse: kein Schnittpunkt.')
+ add('axes','Schnittpunkte mit den Achsen',axis)
+ // Definitionslücken
+ const gl=[],side=(i)=>signAt(p,i)*signAt(q,i)>0?'+∞':'−∞'
+ for(const r of gaps){
+  if(r.pole){const left=side(r.i),right=side(r.i+1),vzw=r.pole%2===1;data.poles.push({x:r.v,t:r.t,exact:!!r.ex,order:r.pole,left,right});gl.push(at(r)+': Polstelle '+(vzw?'mit':'ohne')+' Vorzeichenwechsel (von links f(x) → '+left+', von rechts f(x) → '+right+'), senkrechte Asymptote '+at(r))}
+  else{const P=point(r,'L');data.holes.push(P);gl.push(at(r)+': hebbare Lücke, der Graph hat dort ein Loch bei '+pt(P,'L'));points.push(P)}
+ }
+ add('gaps','Polstellen und hebbare Lücken',gl)
+ // Unendlich
+ const il=[],dp=p.length-1,dq=q.length-1
+ const inf=(i,arrow)=>{
+  if(dp>dq)return side(i)
+  if(!p.length)return '0'
+  return dp===dq?kFrac(kDiv(p.at(-1),q.at(-1))):'0'
+ }
+ data.limits=[inf(0),inf(tests.length-1)]
+ il.push('x → −∞: f(x) → '+data.limits[0],'x → +∞: f(x) → '+data.limits[1])
+ if(q.length>1){
+  const [quo]=kPdivmod(p,q),kind=quo.length<=1?'waagrecht':quo.length===2?'schräg':'kurve'
+  data.asym={kind,coeffs:quo.map(kNum)}
+  il.push(kind==='kurve'?'Näherungskurve: y = '+kPtext(quo):(kind==='waagrecht'?'Waagrechte':'Schräge')+' Asymptote: y = '+kPtext(quo))
+ }else if(dp===0||!p.length){data.asym={kind:'waagrecht',coeffs:p.length?[kNum(kDiv(p[0],q[0]))]:[]};il.push('f ist konstant.')}
+ add('infinity','Verhalten im Unendlichen, Asymptoten',il)
+ // Monotonie und Extrempunkte
+ const intervals=(cut,sign)=>{
+  const marks=roots.filter(cut),list=[]
+  for(let k=0;k<=marks.length;k++){const a=marks[k-1],b=marks[k];list.push({a,b,s:sign(a?a.i+1:0)})}
+  return list
+ }
+ const itext=({a,b})=>(a&&!a.out?'[':']')+(a?(a.ex?'':'≈ ')+a.t:'−∞')+'; '+(b?(b.ex?'':'≈ ')+b.t:'+∞')+(b&&!b.out?']':'[')
+ const ml=[]
+ if(!n1.length)ml.push('f ist konstant'+(gaps.length?' auf jedem Teilintervall von D.':'.'))
+ else for(const I of intervals(r=>r.out||r.d1%2===1,i=>signAt(n1,i))){data.mono.push({a:I.a?.v??null,b:I.b?.v??null,s:I.s});ml.push('streng monoton '+(I.s>0?'steigend':'fallend')+' in '+itext(I))}
+ add('monotony','Monotonie',ml)
+ const xl=[]
+ for(const r of roots){
+  if(r.out||!r.d1||r.d1%2===0)continue
+  const type=signAt(n1,r.i)>0?'H':'T',P=point(r,type);data.extrema.push(P);points.push(P)
+  xl.push((type==='H'?'Hochpunkt ':'Tiefpunkt ')+pt(P,type))
+ }
+ add('extrema','Extrempunkte',xl)
+ const wl=[]
+ for(const r of roots){
+  if(r.out||!r.d2||r.d2%2===0)continue
+  const saddle=r.d1>0,P=point(r,saddle?'TP':'W');data.inflections.push(P);if(saddle)data.saddles.push(P);points.push(P)
+  wl.push((saddle?'Terrassenpunkt (Wendepunkt mit waagrechter Tangente) ':'Wendepunkt ')+pt(P,saddle?'TP':'W'))
+ }
+ if(!wl.length)wl.push('Kein Wendepunkt.')
+ if(n2.length)for(const I of intervals(r=>r.out||r.d2%2===1,i=>signAt(n2,i)*signAt(q,i))){data.curvature.push({a:I.a?.v??null,b:I.b?.v??null,s:I.s});wl.push((I.s>0?'linksgekrümmt':'rechtsgekrümmt')+' in '+itext({a:I.a&&{...I.a,out:true},b:I.b&&{...I.b,out:true}}))}
+ add('inflection','Wendepunkte und Krümmung',wl)
+ return {ok:true,sections,points,data}
+}
+// Anzeige beim Graphen: nur im Speicher, nichts davon wird mitgesichert
+const kvOpen=new Map()
+function kurveBody(b){
+ const r=kurve(b.expr),open=kvOpen.get(b.id)
+ if(!r.ok)return '<p class="kv-none"><b>Keine Kurvendiskussion für diese Funktion.</b> '+esc(r.reason)+'</p>'
+ const approx=r.sections.some(s=>s.lines.some(l=>l.includes('≈')))
+ return r.sections.map((s,i)=>'<details class="kv-step" data-key="'+s.key+'"'+(open?.has(s.key)?' open':'')+' ontoggle="kurveStep(this)"><summary>'+(i+1)+'. '+esc(s.title)+'</summary><ul>'+s.lines.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul></details>').join('')+
+  '<p class="kv-note">Markiert: N Nullstelle, H Hochpunkt, T Tiefpunkt, W Wendepunkt, TP Terrassenpunkt, Kreis = Loch, gestrichelt = Asymptote. Punkte außerhalb des Ausschnitts stehen nur in der Liste.'+(approx?' Werte mit ≈ sind gerundet.':'')+'</p>'
+}
+function kurveToggle(el){
+ const id=el.dataset.kurve,b=find(id);if(!b)return
+ if(el.open===kvOpen.has(id)&&(!el.open||el.querySelector('.kv-body').innerHTML))return
+ if(el.open){if(!kvOpen.has(id))kvOpen.set(id,new Set());el.querySelector('.kv-body').innerHTML=kurveBody(b)}else kvOpen.delete(id)
+ const c=document.querySelector('canvas[data-graph="'+id+'"]');if(c)drawGraph(c,b)
+}
+function kurveStep(el){const set=kvOpen.get(el.closest('.kurve').dataset.kurve);if(set)set[el.open?'add':'delete'](el.dataset.key)}
+const kvBlockHTML=blockHTML
+blockHTML=function(b){
+ const h=kvBlockHTML(b);if(b.kind!=='graph')return h
+ const open=kvOpen.has(b.id)
+ return h.replace('</article>',()=>'<details class="kurve" data-kurve="'+b.id+'"'+(open?' open':'')+' ontoggle="kurveToggle(this)"><summary>Kurvendiskussion</summary><div class="kv-body">'+(open?kurveBody(b):'')+'</div></details></article>')
+}
+function kurveMarks(ctx,r,w,h,s){
+ const X=x=>w/2+x*s,Y=y=>h/2-y*s
+ ctx.save();ctx.setLineDash([5,4]);ctx.lineWidth=1.5;ctx.strokeStyle='#A0502C'
+ for(const P of r.data.poles){ctx.beginPath();ctx.moveTo(X(P.x),0);ctx.lineTo(X(P.x),h);ctx.stroke()}
+ const a=r.data.asym
+ if(a?.coeffs.length&&r.data.q.length>1){ctx.beginPath();for(let px=0;px<=w;px+=2){const x=(px-w/2)/s,y=Y(a.coeffs.reduceRight((t,c)=>t*x+c,0));if(px)ctx.lineTo(px,y);else ctx.moveTo(px,y)}ctx.stroke()}
+ ctx.setLineDash([]);ctx.font='bold 12px sans-serif'
+ const used=[]
+ for(const P of r.points){
+  const px=X(P.x),py=Y(P.y);if(!(px>=0&&px<=w&&py>=0&&py<=h))continue
+  ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle=P.kind==='L'?'#fff':'#A0502C';ctx.fill();ctx.stroke()
+  if(P.kind==='Y')continue
+  let ly=py-7;while(used.some(([x,y])=>Math.abs(x-px)<18&&Math.abs(y-ly)<12))ly+=14
+  used.push([px,ly]);ctx.fillStyle='#6d3418';ctx.fillText(P.kind,Math.min(px+6,w-18),Math.max(11,ly))
+ }
+ ctx.restore()
+}
+const kvDrawGraph=drawGraph
+drawGraph=function(c,b){
+ kvDrawGraph(c,b)
+ if(!kvOpen.has(b.id))return
+ const r=kurve(b.expr);if(r.ok)kurveMarks(c.getContext('2d'),r,c.width,c.height,20)
+}
+{const css=document.createElement('style');css.textContent=`
+.kurve{width:0;min-width:100%;margin-top:8px;font-size:14px;line-height:1.45}
+.kurve summary{cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;font-weight:600}
+.kurve ul{margin:0 0 6px;padding-left:20px}
+.kurve li{overflow-wrap:anywhere;margin:2px 0}
+.kv-step{border-top:1px solid var(--line)}
+.kv-step summary{font-weight:500}
+.kv-note{color:var(--muted);font-size:12px}
+@media print{.kurve:not([open]){display:none}}`;document.head.append(css)}
 
 render();save();
 </script><style id="identity11">

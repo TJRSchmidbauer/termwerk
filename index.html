@@ -5731,7 +5731,7 @@ function kurveCompute(expr){
  for(const P of [p,q])if(P.length-1>limit){
   const fs=kFactors(P);let found=0
   for(const [m,h] of fs){const rs=kRoots(h);kExact(h,rs);found+=m*rs.filter(r=>r.ex&&!r.ex.c).length}
-  if(found<P.length-1||P.length>9)throw Error(rational?'Unterstützt werden Zähler und Nenner bis Grad 2 (höher nur, wenn alle Nullstellen rational sind).':'Unterstützt werden ganzrationale Funktionen bis Grad 4 (höher nur, wenn alle Nullstellen rational sind).')
+  if(found<P.length-1||P.length>9)throw Error(rational?'Unterstützt werden Zähler und Nenner bis Grad 2 (höher, höchstens bis Grad 8, nur wenn alle Nullstellen rational sind).':'Unterstützt werden ganzrationale Funktionen bis Grad 4 (höher, höchstens bis Grad 8, nur wenn alle Nullstellen rational sind).')
  }
  const n1=kPsub(kPmul(kPder(p),q),kPmul(p,kPder(q))),n2=kPsub(kPmul(kPder(n1),q),kPscale(kPmul(n1,kPder(q)),[2n,1n]))
  const domain=f.excl.reduce((a,x)=>kPmul(a,kSqfree(x)),[[1n,1n]])
@@ -5744,7 +5744,9 @@ function kurveCompute(expr){
  const tests=roots.length?[kSub(roots[0].x,[1n,1n]),...roots.slice(1).map((r,i)=>kMid(roots[i].x,r.x)),kAdd(roots.at(-1).x,[1n,1n])]:[[0n,1n]]
  const signAt=(P,i)=>kSign(kPval(P,tests[i]))
  roots.forEach((r,i)=>{
-  r.v=kNum(r.x);r.t=r.ex?kSurdText(r.ex):kDec(r.v)
+  r.v=kNum(r.x)
+  if(r.ex&&kSurdText(r.ex).length>40)r.ex=undefined // überlange Ausdrücke nur gerundet
+  r.t=r.ex?kSurdText(r.ex):kDec(r.v)
   r.out=mD(r)>0;r.pole=mQ(r);r.zero=mP(r);r.d1=r.pole?0:m1(r);r.d2=r.pole?0:m2(r);r.i=i
  })
  const at=r=>(r.ex?'x = ':'x ≈ ')+r.t
@@ -5772,7 +5774,7 @@ function kurveCompute(expr){
  add('zeros','Nullstellen',zl)
  const axis=[]
  if(!kSign(kPval(domain,[0n,1n])))axis.push('y-Achse: kein Schnittpunkt, denn x = 0 gehört nicht zu D.')
- else{const y=kValue(p,q,{x:[0n,1n],ex:{a:[0n,1n],b:[0n,1n],c:0n}});data.yint={y:y.v,t:y.t};axis.push('y-Achse: S_y(0 | '+(y.exact?'':'≈ ')+y.t+')');points.push({x:0,y:y.v,kind:'Y'})}
+ else{const y=kValue(p,q,{x:[0n,1n],ex:{a:[0n,1n],b:[0n,1n],c:0n}});data.yint={y:y.v,t:y.t};axis.push('y-Achse: S(0 | '+(y.exact?'':'≈ ')+y.t+')');points.push({x:0,y:y.v,kind:'Y'})}
  axis.push(!p.length?'x-Achse: Der Graph liegt auf der x-Achse.':data.zeros.length?'x-Achse: '+data.zeros.map((z,i)=>'N'+(data.zeros.length>1?'₁₂₃₄₅₆₇₈'[i]:'')+'('+(z.exact?'':'≈ ')+z.t+' | 0)').join(', '):'x-Achse: kein Schnittpunkt.')
  add('axes','Schnittpunkte mit den Achsen',axis)
  // Definitionslücken
@@ -5867,6 +5869,7 @@ function kurveMarks(ctx,r,w,h,s){
 }
 const kvDrawGraph=drawGraph
 drawGraph=function(c,b){
+ c.width=c.width // beim erneuten Zeichnen wieder mit den Grundeinstellungen beginnen
  kvDrawGraph(c,b)
  if(!kvOpen.has(b.id))return
  const r=kurve(b.expr);if(r.ok)kurveMarks(c.getContext('2d'),r,c.width,c.height,20)

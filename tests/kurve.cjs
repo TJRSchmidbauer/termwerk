@@ -43,6 +43,8 @@ for(const s of ['sin(x)','sqrt(x)','abs(x)','2^x','x^(1/2)','ln(x)','x+π','x^5-
 r=kurve('((4)x^2+(2)x-4)/((-3)x^2-6x-6)');assert.equal(line(r,'zeros').includes('−3 + √3'),false,line(r,'zeros'))
 r=kurve('(x^2-4x+5)/(2(x^2-4x+5))');assert.equal(r.data.symmetry,'even')
 
+r=kurve('999999999999x^2+123456789x-7');assert(line(r,'zeros').includes('x ≈')&&!line(r,'zeros').includes('√'),'überlange Wurzeln nur gerundet')
+
 // ---------- Zufall ----------
 let seed=+process.env.SEED||12345;const rnd=n=>{seed=(seed*48271)%2147483647;return seed%n},int=(a,b)=>a+rnd(b-a+1)
 const N=+process.env.N||200

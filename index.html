@@ -6303,6 +6303,23 @@ document.addEventListener('keydown',ev=>{
 .g-floating span:empty{display:none}
 #pop6 strong{overflow-wrap:anywhere}
 `;document.head.append(css)}
+// ---------- Wurzeln: Zeichen und Überstrich aus einem Stück; "sqrt(" nie als Rohtext zeigen ----------
+{const css=document.createElement('style');css.textContent=`
+.node:has(>.rad){display:inline-flex!important;align-items:baseline;position:relative;padding-left:.66em;vertical-align:baseline}
+.node:has(>.rad)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.66em;background:currentColor;pointer-events:none;clip-path:polygon(0 56%,30% 50%,52% 82%,calc(100% - 1.5px) 0,100% 0,100% 1.5px,58% 100%,44% 100%,17% 60%,3% 63%)}
+.node>.rad{display:inline-block;border-top:1.5px solid currentColor;padding:1px 3px 0 2px}
+.node:has(>.rad)>.op{position:absolute!important;left:0;top:0;bottom:0;width:.66em;min-width:0!important;min-height:0!important;margin:0;padding:0;overflow:hidden;color:transparent!important}
+.board6 .steplabel .node:not(:has(.rad)),.board6 .steplabel .op:not(.fractionline){display:inline!important;min-width:0!important;min-height:0!important;padding:0 1px;margin:0}
+.board6 .steplabel .node{min-width:0!important;min-height:0!important;pointer-events:none}`;document.head.append(css)}
+// Intern heißt die Wurzel sqrt(…); in Beschriftungen steht √. Eingabefelder und Dialogtexte bleiben unberührt.
+const rootText=s=>s.replaceAll('sqrt(','√(').replace(/√\((\d+(?:[.,]\d+)?|[a-zπ])\)/g,'√$1')
+if(typeof MutationObserver==='function'){
+ const show=node=>{
+  if(node.nodeType===3){if(node.data.includes('sqrt(')&&!node.parentElement?.closest('input,textarea,select,script,style,#modal,[contenteditable]'))node.data=rootText(node.data)}
+  else node.childNodes?.forEach(show)
+ }
+ new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')show(m.target);else m.addedNodes.forEach(show)}}).observe(document.body,{childList:true,characterData:true,subtree:true})
+}
 render();save();
 </script><style id="identity11">
 @media screen{

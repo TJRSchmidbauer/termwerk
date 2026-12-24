@@ -49,6 +49,13 @@ const url=pathToFileURL(path.join(__dirname,'..','..','index.html')).href
   for(const s of await panel.locator('.kv-step>summary').all())await tap(s)
   await fits('große Zahlen')
 
+  // offene Kurvendiskussion liegt deckend über dem Block darunter
+  await page.evaluate(()=>{state.blocks=[{id:'g1',kind:'graph',x:14,y:18,expr:graphTerm8('1/(x-1)')},mathblock('2x+5=11',14,545)];active=state.blocks[1].id;kvOpen.clear();render();save()})
+  await tap(head);await panel.locator('.kv-step').first().waitFor()
+  assert.deepEqual(await page.evaluate(()=>{const g=document.querySelector('.block.graph'),m=document.querySelector('.block.math').getBoundingClientRect(),bg=getComputedStyle(g).backgroundColor
+   const hidden=[...g.querySelectorAll('.kv-step>summary')].filter(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height/2,x=r.left+20;return y>0&&y<innerHeight&&y>m.top&&y<m.bottom&&!g.contains(document.elementFromPoint(x,y))}).length
+   return [hidden,/rgba\(.*, 0(\.\d+)?\)|transparent/.test(bg)]}),[0,false],'Block darunter verdeckt die Kurvendiskussion')
+
   await show('sin(x)');await tap(head);await panel.locator('.kv-none').waitFor()
   assert((await panel.innerText()).includes('Trigonometrische Funktionen werden noch nicht unterstützt'))
   await fits('nicht unterstützt')

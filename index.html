@@ -6030,6 +6030,7 @@ drawGraph=function(c,b){
  const r=kurve(b.expr);if(r.ok)kurveMarks(c.getContext('2d'),r,c.width,c.height,20)
 }
 {const css=document.createElement('style');css.textContent=`
+.board .block.graph:has(.kurve[open]){z-index:30;background:var(--white)}
 .kurve{width:0;min-width:100%;margin-top:8px;font-size:14px;line-height:1.45}
 .kurve summary{cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;font-weight:600}
 .kurve ul{margin:0 0 6px;padding-left:20px}

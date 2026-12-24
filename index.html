@@ -370,6 +370,7 @@ function graphBreak(f,x0,y0,x1,y1){for(let i=0;i<50;i++){const m=(x0+x1)/2;if(m=
 // Kurve in den Pfad legen; liefert, ob etwas davon im Fenster liegt
 function plotCurve(ctx,a,w,h,s){const f=x=>h/2-evaluate(a,x)*s;let prev=null,px0=0,x0=0,visible=false;for(let px=0;px<w;px++){const x=(px-w/2)/s,y=f(x);if(!Number.isFinite(y)||Math.abs(y)>1e7){prev=null;continue}if(y>=0&&y<=h)visible=true;if(prev===null||Math.abs(y-prev)>2&&graphBreak(f,x0,prev,x,y))ctx.moveTo(px,y);else{ctx.lineTo(px,y);if(Math.max(prev,y)>=0&&Math.min(prev,y)<=h)visible=true}prev=y;x0=x}return visible}
 // Hebbare Definitionslücken (rationale Nennernullstellen mit beidseitig gleichem Grenzwert) als offene Kreise
+let stepConditions // wird im Abschnitt „Definitionsbereiche“ gesetzt
 let graphDivisors=()=>[] // wird im Abschnitt „Definitionsbereiche“ gesetzt
 function drawHoles(ctx,a,w,h,s){let list;try{list=graphDivisors({l:a})}catch{return}for(const {variable,value} of list){if(variable!=='x')continue;const x=value.n/value.d,y=[-1e-6,-1e-7,1e-7,1e-6].map(d=>h/2-evaluate(a,x+d)*s),px=w/2+x*s;if(!y.every(v=>Math.abs(v-y[0])<1)||px<0||px>w||y[1]<0||y[1]>h)continue;const fill=ctx.fillStyle;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,(y[1]+y[2])/2,4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle=fill}}
 function drawGraph(c,b){let ctx=c.getContext('2d'),w=c.width,h=c.height,s=20;ctx.clearRect(0,0,w,h);ctx.font='10px sans-serif';for(let i=-9;i<=9;i++){let x=w/2+i*s;ctx.strokeStyle=i===0?'#69747c':'#e5e9e3';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();if(i)ctx.fillText(i,x+2,h/2+12)}for(let i=-6;i<=6;i++){let y=h/2-i*s;ctx.strokeStyle=i===0?'#69747c':'#e5e9e3';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();if(i)ctx.fillText(i,w/2+4,y-2)}try{let a=parse(b.expr).l;ctx.strokeStyle='#1c746a';ctx.lineWidth=2;ctx.beginPath();const visible=plotCurve(ctx,a,w,h,s);ctx.stroke();drawHoles(ctx,a,w,h,s);if(!visible){ctx.fillStyle='#fffaf4';ctx.fillRect(4,4,w-8,25);ctx.fillStyle='#873e1f';ctx.font='13px sans-serif';ctx.fillText('Kein Graph im sichtbaren Bereich. Term prüfen.',10,21)}}catch{ctx.fillText('Term prüfen',10,21)}}
@@ -549,19 +550,43 @@ const oldRender=render;render=function(){oldRender();document.body.classList.tog
     return list.filter((item, index) => !list.slice(0, index).some(other => eq(item, other)));
   }
 
+  // Argumente von Wurzeln (≥ 0) und Logarithmen (> 0), die nicht ohnehin immer erlaubt sind
+  function domains(e) {
+    const out = [];
+    const variable = a => !!a && (is(a, 'v') ? a.v !== 'π' : variable(a.a) || variable(a.b));
+    const pm = a => !!a && (is(a, 'pm') || pm(a.a) || pm(a.b));
+    function visit(a) {
+      if (!a) return;
+      if (['sqrt', 'ln', 'log'].includes(a.t) && variable(a.a) && !pm(a.a)) {
+        const arg = un(a.a), rel = a.t === 'sqrt' ? '≥' : '>', p = poly(arg);
+        // nur gerade Potenzen mit nichtnegativen Zahlen (x² + 1) sind nie negativ
+        const square = p && Object.entries(p).every(([k, n]) => n.n > 0 &&
+          [...new Set(k)].every(c => k.split(c).length % 2 === 1));
+        if (!(square && (rel === '≥' || p['']))) out.push({arg, rel});
+      }
+      visit(a.a);
+      visit(a.b);
+    }
+    visit(e.l);
+    visit(e.h);
+    return out;
+  }
+
   function stepState(b, index) {
-    let excluded = [], cases = [];
+    let excluded = [], cases = [], domain = [];
     for (const step of b.steps.slice(0, index + 1)) {
-      if (step.warning) { excluded = []; cases = []; }
+      if (step.warning) { excluded = []; cases = []; domain = []; }
       excluded.push(...divisors(step.e));
+      domain.push(...domains(step.e));
       const info = step.divisionCases || pendingCases.get(step.e);
       if (info) {
         excluded.push(...info.excluded);
         cases.push(...info.cases);
       }
     }
-    return {excluded: distinct(excluded), cases};
+    return {excluded: distinct(excluded), cases, domain: distinct(domain)};
   }
+  stepConditions = stepState;
 
   function conditionHTML(item, relation) {
     const left = item.variable ? V(item.variable) : item.divisor;
@@ -584,10 +609,12 @@ const oldRender=render;render=function(){oldRender();document.body.classList.tog
       const match = /data-index="(\d+)"[^]*$/.exec(before.slice(before.lastIndexOf('data-index="')));
       if (!match) return whole;
       const info = stepState(b, Number(match[1]));
-      if (!info.excluded.length && !info.cases.length) return whole;
-      const restriction = info.excluded.length ? '<div><strong>' +
+      if (!info.excluded.length && !info.cases.length && !info.domain.length) return whole;
+      const list = [...info.excluded.map(item => conditionHTML(item, '≠')),
+        ...info.domain.map(item => conditionHTML({divisor: item.arg}, item.rel))];
+      const restriction = list.length ? '<div><strong>' +
         (info.cases.length ? 'Bedingungen dieser Zeile' : 'Definitionsbereich') +
-        '</strong> · ' + info.excluded.map(item => conditionHTML(item, '≠')).join(', ') + '</div>' : '';
+        '</strong> · ' + list.join(', ') + '</div>' : '';
       const branches = info.cases.map(item => '<div><strong>Weiterer Fall</strong> · ' +
         conditionHTML(item.root, '=') + ' · ' + esc(item.summary) + '</div>').join('');
       return open + label + restriction + branches + close;
@@ -668,9 +695,16 @@ const oldRender=render;render=function(){oldRender();document.body.classList.tog
     if (e.r !== '=' || !['div', 'mul'].includes(op) || num(a)) return priorBoth(b, op, a, why);
     const result = roots(a);
     if (result?.all) throw Error('Dieser Faktor ist identisch null.');
-    const {excluded} = stepState(b, b.steps.length - 1);
+    const {excluded, domain} = stepState(b, b.steps.length - 1);
     const list = distinct(result?.list || [{divisor: un(a)}]);
-    const newCases = list.filter(root => !excluded.some(item => eq(root, item)));
+    // Ein Wert, der schon außerhalb der Definitionsmenge liegt (√x im Nenner bei x = 0), ist kein Fall
+    const outside = root => !!root.variable && (
+      excluded.some(item => item.divisor && Math.abs(evaluate(substitute(item.divisor, root), 0)) < 1e-12) ||
+      domain.some(item => {
+        const value = evaluate(substitute(item.arg, root), 0);
+        return item.rel === '>' ? value <= 0 : value < 0;
+      }));
+    const newCases = list.filter(root => !excluded.some(item => eq(root, item)) && !outside(root));
     if (newCases.length && (op === 'mul' || !result)) return priorBoth(b, op, a, why);
 
     const f = {r: '=', l: B(op, e.l, a), h: B(op, e.h, a)};
@@ -5502,6 +5536,59 @@ function kbLevels(){
  }
 }
 if(typeof MutationObserver==='function')new MutationObserver(kbLevels).observe($('#root'),{childList:true,subtree:true})
+/* Probe am Ende von Bruch- und Wurzelgleichungen: jede gefundene Zahl wird in die Ausgangsgleichung eingesetzt. */
+function probeRoots(a){
+ if(!a)return false
+ const variable=t=>!!t&&(is(t,'v')?t.v!=='π':variable(t.a)||variable(t.b))
+ return a.t==='div'&&variable(a.b)||a.t==='sqrt'&&variable(a.a)||a.t==='pow'&&variable(a.a)&&num(a.b)?.n<0||probeRoots(a.a)||probeRoots(a.b)
+}
+// null: in die Ausgangsgleichung darf man nicht einsetzen; sonst ['Nenner'|'Wurzel'|'ok', links, rechts]
+function probeValue(e,v,value){
+ let outside=''
+ const at=a=>substituteTree10(a,v,value)
+ function check(a){
+  if(!a||outside)return
+  check(a.a);check(a.b)
+  if(outside)return
+  if(a.t==='div'&&Math.abs(evaluate(a.b,0))<1e-12)outside='ein Nenner wird null'
+  if(a.t==='sqrt'&&evaluate(a.a,0)<-1e-12)outside='unter einer Wurzel steht eine negative Zahl'
+ }
+ const l=at(e.l),h=at(e.h)
+ check(l);check(h)
+ if(outside)return {outside}
+ const x=evaluate(l,0),y=evaluate(h,0)
+ return Number.isFinite(x)&&Number.isFinite(y)?{x,y,ok:Math.abs(x-y)<=1e-9*(Math.abs(x)+Math.abs(y))+1e-12}:null
+}
+function probeHTML(b){
+ if(b.kind!=='math'||b.steps.length<2)return ''
+ // Eine veränderte Aufgabe (Zahl verstellt, eingesetzt) ist ab dort die Ausgangsgleichung
+ let from=0
+ b.steps.forEach((s,i)=>{if(/Aufgabenvariante|Einsetzen/.test(s.why))from=i})
+ const start=b.steps[from].e,end=last(b).e
+ if(from===b.steps.length-1||start.r!=='='||end.r!=='='||!(probeRoots(start.l)||probeRoots(start.h)))return ''
+ const side=is(un(end.l),'v')&&un(end.l).v!=='π'?'l':'h',v=un(end[side]),other=un(end[side==='l'?'h':'l'])
+ if(!is(v,'v')||v.v==='π'||!other)return ''
+ const values=is(other,'pm')?[other.a,neg(other.a)]:[other]
+ const lines=[]
+ for(const value of values){
+  if(!Number.isFinite(evaluate(value,NaN)))return '' // noch nicht nach der Variablen aufgelöst
+  const r=probeValue(start,v.v,value)
+  if(!r)return ''
+  const n=num(value),name=v.v+' = '+(n?str(n):str(value)).replaceAll('-','−')
+  const shown=z=>String(Number(z.toFixed(4))).replace('.',',').replace('-','−')
+  lines.push(r.outside?name+' gehört nicht zur Definitionsmenge ('+r.outside+'): keine Lösung.'
+   :r.ok?name+' erfüllt die Ausgangsgleichung.'
+   :name+' ist eine Scheinlösung: Eingesetzt steht links '+shown(r.x)+', rechts '+shown(r.y)+'.')
+ }
+ return '<div class="hint probe"><b>Probe in Zeile '+(from+1)+'</b>'+lines.map(t=>'<div>'+esc(t)+'</div>').join('')+'</div>'
+}
+const probeBlockHTML=blockHTML
+blockHTML=function(b){
+ const html=probeBlockHTML(b)
+ let probe='';try{probe=probeHTML(b)}catch{} // außerhalb des exakten Rechenbereichs: keine Probe
+ return probe?html.replace(/<\/article>$/,()=>probe+'</article>'):html
+}
+
 render();save();
 </script><style id="identity11">
 @media screen{

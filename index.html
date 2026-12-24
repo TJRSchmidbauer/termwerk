@@ -1202,7 +1202,6 @@ function sysReset(){sysResult=null;sysIndex=0;$('#sysLines').innerHTML='';$('#sy
 function sysAdvance(all=false){let el=$('#sysLines');try{let a=$('#sysI').value,b=$('#sysII').value;if(!sysResult)sysResult=systemSteps(a,b,$('#sysMethod').value,$('#sysVar').value);let lines=sysResult.lines;if(sysIndex===lines.length&&!all){let p=placement();checkpoint();let note={...p,id:uid(),kind:'note',text:[a,b,...lines.map(l=>l.join('\n'))].join('\n\n')};state.blocks.push(note);active=note.id;closeModal();render();scrollActive();save();return}sysIndex=all?lines.length:Math.min(lines.length,sysIndex+1);el.innerHTML=lines.slice(0,sysIndex).map(([t,s])=>'<section><b>'+esc(t)+'</b><div>'+esc(s)+'</div></section>').join('');$('#sysNext').textContent=sysIndex===lines.length?'Als Notiz aufs Blatt':'Nächster Schritt';$('#sysNext').scrollIntoView({block:'nearest'})}catch(e){el.textContent=e.message}}
 const rawCombine=combine;combine=function(a,b){openModal('Gleichungen verbinden','Wähle den nächsten Schritt.',btn('System lösen','sysOpen(find(\''+a.id+'\'),find(\''+b.id+'\'))')+btn('Zeilen kombinieren','rawCombine(find(\''+a.id+'\'),find(\''+b.id+'\'))'),null)}
 Object.assign(twPatterns,{y:'11 45 81 49 29','*':'15 95/22 88/28 82','2':'13 31 71 83 75 19 89','1':'25 51 59','7':'11 91 39/35 75'})
-function lineGuess(lines){let groups=[];for(let l of lines.filter(l=>l.length>1).map(l=>({l,min:Math.min(...l.map(p=>p[0])),max:Math.max(...l.map(p=>p[0]))})).sort((a,b)=>a.min-b.min)){let g=groups.at(-1);if(!g||l.min>g.max+3)groups.push({max:l.max,lines:[l.l]});else{g.lines.push(l.l);g.max=Math.max(g.max,l.max)}}return groups.map(g=>{let a=twGuess(g.lines).map(a=>a[0]),ys=g.lines.flat().map(p=>p[1]),h=Math.max(...ys)-Math.min(...ys),w=g.max-Math.min(...g.lines.flat().map(p=>p[0]));let k=g.lines.length===1?(w<h*.1?'1':h<w*.15?'-':null):null;return k?[k,...a.filter(v=>v!==k)]:a}).filter(g=>g.length)}
 function linePen(target){let strokes=[],cur,canvas=$('#lineInk'),c=canvas.getContext('2d'),out=$('#lineOut');let point=e=>{let r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}
 function paint(){c.clearRect(0,0,canvas.width,canvas.height);c.lineWidth=4;c.lineCap='round';c.strokeStyle='#2e2a28';for(let l of strokes){c.beginPath();for(let p of l)c.lineTo(...p);c.stroke()}}
 function guess(){let gs=lineGuess(strokes);out.innerHTML=gs.map((g,i)=>'<select aria-label="Zeichen '+(i+1)+'">'+[...new Set([...g,...Object.keys(twPatterns)])].map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>').join('');out.onchange=()=>$('#lineText').value=[...out.children].map(s=>s.value).join('');out.onchange()}
@@ -1256,9 +1255,141 @@ function interactive5(){$('#sheet5').innerHTML=btn('Zurück zum Blatt','showShee
 function recommend5(){let scores={};for(let r of twRecords()){scores[r.topic]=(scores[r.topic]||0)*.85+[ -1,3,1][r.event]}let keys=Object.keys(bankTopics).sort((a,b)=>(scores[bankTopics[b][2]]||0)-(scores[bankTopics[a][2]]||0)),k=keys[0];let priority=(scores[bankTopics[k][2]]||0)>0;let items=bankItems.filter(q=>q.check&&(!priority||q.topic===k));let start=twRecords().length%items.length;$('#root').innerHTML='<section class="viewpage"><h1>Weiterüben</h1><p>'+esc(priority?'Häufigere Fehlversuche oder Hilfen bei „'+bankTopics[k][2]+'“. Hier sind ähnliche Aufgaben.':'Zum Einstieg erhältst du eine gemischte Auswahl.')+'</p>'+btn('Neu auswerten','recommend5()')+'<div class="grid">'+[0,1,2].map(n=>bankCard(items[(start+n)%items.length])).join('')+'</div></section>'}
 const routes5={physics:physics5,square:squares5,sheet:sheetPage,next:recommend5}
 const page5=renderPage;renderPage=function(){if(Object.hasOwn(routes5,view))return routes5[view]();page5();let page=$('.viewpage');if(page&&['teacher','tasks','models'].includes(view))page.insertAdjacentHTML('afterbegin','<div class="inline">'+btn('Arbeitsblatt',"go('sheet')")+btn('Weiterüben',"go('next')")+btn('Binomische Formel',"go('square')")+btn('Physik',"go('physics')")+'</div>')}
-const rowGuess5=lineGuess
-lineGuess=function(lines){let strokes=lines.filter(l=>l.length>1).map(l=>{let xs=l.map(p=>p[0]),ys=l.map(p=>p[1]);return {l,x:Math.min(...xs),X:Math.max(...xs),y:Math.min(...ys),Y:Math.max(...ys)}});let bar=strokes.filter(o=>o.X-o.x>25&&o.Y-o.y<9).sort((a,b)=>b.X-b.x-a.X+a.x).find(o=>strokes.some(s=>s.x>=o.x-4&&s.X<=o.X+4&&s.Y<o.y-4)&&strokes.some(s=>s.x>=o.x-4&&s.X<=o.X+4&&s.y>o.Y+4));if(bar){let left=[],right=[],top=[],bottom=[];for(let s of strokes){if(s===bar)continue;if(s.X<bar.x)left.push(s.l);else if(s.x>bar.X)right.push(s.l);else if(s.Y<bar.y)top.push(s.l);else if(s.y>bar.Y)bottom.push(s.l);else return rowGuess5(lines)}return [...rowGuess5(left),['('],...rowGuess5(top),[')'],['/'],['('],...rowGuess5(bottom),[')'],...rowGuess5(right)]}
-let out=[],group=[];for(let s of strokes.sort((a,b)=>a.x-b.x)){let prev=group.at(-1);if(prev&&s.Y-s.y>0.14*(prev.Y-prev.y)&&s.x>prev.X+3&&s.Y<prev.y+.48*(prev.Y-prev.y)&&s.Y-s.y<.8*(prev.Y-prev.y)&&prev.Y-prev.y>14&&twGuess([prev.l])[0]?.[0]!=='('){out.push(...rowGuess5(group.map(g=>g.l)),['^']);group=[]}group.push(s)}return out.concat(rowGuess5(group.map(g=>g.l)))}
+//<tw
+// Handschrift zweidimensional: erst Wurzeln und Bruchstriche, dann Zeichen bilden, dann Hochzahlen
+const twBox=l=>{const xs=l.map(p=>p[0]),ys=l.map(p=>p[1]);return {l,x:Math.min(...xs),X:Math.max(...xs),y:Math.min(...ys),Y:Math.max(...ys)}}
+const twUnion=a=>({x:Math.min(...a.map(o=>o.x)),X:Math.max(...a.map(o=>o.X)),y:Math.min(...a.map(o=>o.y)),Y:Math.max(...a.map(o=>o.Y))})
+// Weitgehend gerade zwischen Anfang und Ende und höchstens 15° geneigt
+function twFlat(l){
+ const a=l[0],b=l.at(-1),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
+ return len>0&&Math.abs(dy)<.27*Math.abs(dx)&&l.every(p=>Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)/len<=Math.max(2.5,.08*len))
+}
+// Wurzelzeichen: läuft nur nach rechts, erst zum tiefsten Punkt, steil hinauf, dann flach weiter. Ergebnis: die Ecke
+function twRootCorner(line){
+ const l=line[0][0]>line.at(-1)[0]?[...line].reverse():line,o=twBox(l),w=o.X-o.x,h=o.Y-o.y
+ if(w<14||h<10)return null
+ let right=l[0][0],m=0
+ for(let i=0;i<l.length;i++){if(l[i][0]<right-Math.max(4,.07*w))return null;right=Math.max(right,l[i][0]);if(l[i][1]>l[m][1])m=i}
+ if(!m||o.Y-l[0][1]<.12*h)return null
+ const [ax,ay]=l[m],[bx,by]=l.at(-1),off=p=>(p[0]-ax)*(by-ay)-(p[1]-ay)*(bx-ax)
+ let k=m;for(let i=m;i<l.length;i++)if(Math.abs(off(l[i]))>Math.abs(off(l[k])))k=i
+ const tail=l.slice(k)
+ if(tail.length<2||!twFlat(tail)||bx-l[k][0]<Math.max(.3*w,.35*h)||ay-l[k][1]<.65*h||l[k][0]-o.x>.75*w)return null
+ return {cx:l[k][0],cy:l[k][1]}
+}
+// Haken und getrennt gezogenes Dach zu einem Wurzelzeichen verbinden
+function twRoots(strokes){
+ const rest=[...strokes]
+ for(const bar of strokes){
+  if(!rest.includes(bar)||!twFlat(bar.l))continue
+  const start=bar.l[0][0]<bar.l.at(-1)[0]?bar.l:[...bar.l].reverse()
+  for(const hook of rest){
+   if(hook===bar||twFlat(hook.l))continue
+   const l=hook.l[0][0]<hook.l.at(-1)[0]?hook.l:[...hook.l].reverse(),end=l.at(-1)
+   if(Math.hypot(end[0]-start[0][0],end[1]-start[0][1])>Math.max(7,.25*(hook.Y-hook.y)))continue
+   const joined=[...l,...start]
+   if(!twRootCorner(joined))continue
+   rest.splice(rest.indexOf(bar),1);rest.splice(rest.indexOf(hook),1,twBox(joined));break
+  }
+ }
+ return rest
+}
+// Ein Zeichen aus seinen Strichen lesen
+function twSymbol(strokes){
+ const res=twGuess(strokes.map(s=>s.l)),o=twUnion(strokes),w=o.X-o.x,h=o.Y-o.y
+ let g=res.map(r=>r[0]),k=strokes.length===1?(w<h*.1?'1':h<w*.15?'-':null):null
+ if(k)g=[k,...g.filter(v=>v!==k)]
+ else if(res[1]&&res[1][1]<res[0][1]*1.3)g.unsure=true
+ return {...o,groups:[g],first:g[0]}
+}
+// Gehören zwei Striche zum selben Zeichen? Berührung zählt, ein kleiner Abstand nicht
+const TW_TOUCH=1
+function twJoined(a,b){
+ const gap=Math.max(a.x,b.x)-Math.min(a.X,b.X)
+ if(gap>6||Math.max(a.y,b.y)-Math.min(a.Y,b.Y)>Math.max(a.X-a.x,b.X-b.x,14))return false
+ // Abstand der Linienzüge; kreuzen sie sich, ist er null
+ const toLine=([x,y],l)=>{let best=Infinity;for(let i=1;i<l.length;i++){const [u,v]=l[i-1],du=l[i][0]-u,dv=l[i][1]-v,t=Math.max(0,Math.min(1,((x-u)*du+(y-v)*dv)/(du*du+dv*dv||1)));best=Math.min(best,Math.hypot(x-u-t*du,y-v-t*dv))}return best}
+ const side=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]))
+ const cross=a.l.some((p,i)=>i&&b.l.some((r,j)=>j&&side(a.l[i-1],p,b.l[j-1])!==side(a.l[i-1],p,r)&&side(b.l[j-1],r,a.l[i-1])!==side(b.l[j-1],r,p)))
+ const near=cross?0:Math.min(...a.l.map(p=>toLine(p,b.l)),...b.l.map(p=>toLine(p,a.l)))
+ if(near<=TW_TOUCH)return true
+ // Strichende am anderen Strich (y, T-Stoß) bei überlappenden Rahmen
+ const ends=(p,q)=>[p.l[0],p.l.at(-1)].some(e=>toLine(e,q.l)<=4.5)
+ if(-gap>=.3*Math.max(Math.min(a.X-a.x,b.X-b.x),4)&&(ends(a,b)||ends(b,a)))return true
+ const flat=o=>o.Y-o.y<=Math.max(6,.3*(o.X-o.x))
+ if(flat(a)||flat(b)){
+  const small=a.X-a.x<b.X-b.x?a:b,big=small===a?b:a
+  return -gap>=.4*Math.max(small.X-small.x,4)&&(flat(small)||small.Y>(big.y+big.Y)/2)
+ }
+ // x aus zwei Bögen )( darf in der Mitte knapp offen sein
+ const [l,r]=a.x<b.x?[a,b]:[b,a]
+ return near<=5&&twGuess([l.l])[0]?.[0]===')'&&twGuess([r.l])[0]?.[0]==='('
+}
+function twSymbols(strokes){
+ let sets=[]
+ for(const s of strokes){
+  const hit=sets.filter(set=>set.some(t=>twJoined(s,t)))
+  sets=sets.filter(set=>!hit.includes(set));sets.push([s,...hit.flat()])
+ }
+ return sets.map(twSymbol)
+}
+// Zeichen von links nach rechts; höher gesetzte bilden die Hochzahl
+function twRow(items){
+ items.sort((a,b)=>a.x+a.X-b.x-b.X)
+ const out=[];let base=null,exp=[]
+ const canBase=o=>o&&!['(','+','-','=','<','>','/','·','*'].includes(o.first)&&o.Y-o.y>14
+ const raised=o=>{if(!canBase(base)||!o||o.dot)return false;const H=base.Y-base.y,h=o.Y-o.y;return h>.14*H&&h<1.15*H&&o.y<base.y+.3*H&&o.Y<base.y+.52*H&&o.x>base.x+.6*(base.X-base.x)}
+ const close=()=>{
+  if(base){
+   if(base.wrap&&exp.length)out.push(['('],...base.groups,[')']);else out.push(...base.groups)
+  }
+  if(exp.length){
+   const g=exp.flatMap(o=>o.groups),plain=g.every(c=>/^\d$/.test(c[0]))||g.length===1
+   out.push(['^'],...(plain?g:[['('],...g,[')']]))
+  }
+  base=null;exp=[]
+ }
+ items.forEach((o,i)=>{
+  const prev=exp.at(-1),H=base?base.Y-base.y:0,mid=(o.y+o.Y)/2,low=o.Y-o.y<=.3*(o.X-o.x)
+  let up=raised(o)
+  // flache Zeichen (Minus) gehören zur Hochzahl, wenn sie auf deren Höhe liegen
+  if(!up&&low&&canBase(base)){const next=prev||items[i+1];up=!!next&&(prev||raised(next))&&mid<base.y+.4*H&&mid>next.y-.25*(next.Y-next.y)&&mid<next.Y}
+  else if(!up&&prev&&!o.dot)up=o.Y<base.y+.68*H&&o.y<prev.Y&&o.Y-o.y<1.15*H
+  if(up)exp.push(o);else{close();base=o}
+ })
+ close();return out
+}
+// Zerlegt die Striche an der breitesten Wurzel oder am breitesten Bruchstrich und liest die Teile einzeln
+function twLayout(strokes,dots){
+ const all=[...strokes,...dots],mx=o=>(o.x+o.X)/2,my=o=>(o.y+o.Y)/2
+ let best=null
+ for(const s of strokes){
+  const w=s.X-s.x;if(w<=18||best&&best.w>=w)continue
+  const root=twRootCorner(s.l)
+  if(root){
+   const inner=all.filter(o=>o!==s&&mx(o)>root.cx-3&&mx(o)<s.X+5&&my(o)>root.cy-3&&my(o)<s.Y+.35*(s.Y-s.y))
+   if(inner.length)best={w,s,root:inner}
+  }else if(twFlat(s.l)){
+   const a=s.l[0],b=s.l.at(-1),level=x=>a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]||1)
+   const part=sign=>all.filter(o=>{if(o===s||mx(o)<s.x-5||mx(o)>s.X+5)return false;const d=sign*(my(o)-level(mx(o))),edge=sign*((sign>0?o.y:o.Y)-level(mx(o)));return d>3&&edge>-.15*(o.Y-o.y)-2})
+   const top=part(-1),bottom=part(1),wide=p=>{const u=twUnion(p);return u.X-u.x}
+   if(top.length&&bottom.length&&w>=.7*Math.max(wide(top),wide(bottom)))best={w,s,top,bottom}
+  }
+ }
+ const read=list=>twRow(twLayout(list.filter(o=>!o.dot),list.filter(o=>o.dot)))
+ if(!best)return [...twSymbols(strokes),...dots.map(d=>({...d,groups:[['·',',','x','+']],first:'·'}))]
+ const used=new Set([best.s,...best.root||[],...best.top||[],...best.bottom||[]])
+ const box=twUnion([...used]),groups=best.root?[['√'],['('],...read(best.root),[')']]:[['('],...read(best.top),[')'],['/'],['('],...read(best.bottom),[')']]
+ return [...twLayout(strokes.filter(o=>!used.has(o)),dots.filter(o=>!used.has(o))),{...box,groups,first:best.root?'√':'frac',wrap:!best.root}]
+}
+function lineGuess(lines,points=[]){
+ const strokes=twRoots(lines.filter(l=>l.length>1).map(twBox))
+ const items=twLayout(strokes,points.map(([x,y])=>({x:x-1,X:x+1,y:y-1,Y:y+1,dot:true})))
+ // Ein Punkt nahe der Grundlinie ist eher ein Komma als ein Malpunkt
+ for(const d of items)if(d.dot&&items.some(o=>!o.dot&&/^\d$/.test(o.first)&&o.X<=d.x+4&&d.x-o.X<(o.Y-o.y)&&d.y>o.y+.8*(o.Y-o.y)))d.groups=[[',','·','x','+']]
+ return twRow(items).filter(g=>g.length)
+}
+//tw>
 
 /* Alternatives are explicit and preserve domains. Do not rank a route as a mistake. */
 const detourOriginalAcross=across,detourOriginalOps=operations;
@@ -1620,17 +1751,12 @@ function ink7Read(lines){
  for(let l of lines){
   if(!l.length)continue;
   const x=l.map(p=>p[0]),y=l.map(p=>p[1]),w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y);
-  if(w<=6&&h<=6){dots.push(l[0][0]);continue}
-  parts.push({x:(Math.min(...x)+Math.max(...x))/2,l:l.length>100?l.filter((p,i)=>i%Math.ceil(l.length/100)===0||i===l.length-1):l})
+  if(w<=6&&h<=6){dots.push(l[0]);continue}
+  parts.push(l.length>100?l.filter((p,i)=>i%Math.ceil(l.length/100)===0||i===l.length-1):l)
  }
- const out=[];let left=-Infinity;
- for(let right of [...dots.sort((a,b)=>a-b),Infinity]){
-  let section=parts.filter(p=>p.x>=left&&p.x<right).map(p=>p.l);
-  if(section.length)out.push(...lineGuess(section));
-  if(isFinite(right))out.push(['·',',','x','+']);left=right
- }
- return out.map(g=>g.map(t=>t==='*'?'·':t))
+ return lineGuess(parts,dots).map(g=>Object.assign(g.map(t=>t==='*'?'·':t),{unsure:g.unsure}))
 }
+
 const ink7Before=render
 render=function(){
  clearTimeout(ink7Timer);document.getElementById?.('ink7bar')?.remove();

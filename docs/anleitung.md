@@ -78,6 +78,16 @@ Das Menü **⋯** am Ende einer Rechenzeile führt zu dieser Zeile zurück oder 
 
 > **Hinweis.** Nicht jede Geste ist mathematisch zulässig. Termwerk weist ungültige Schritte zurück und lässt längere, richtige Wege zu.
 
+**Was ist gefasst?** Beim Greifen wird der Ausdruck umrandet und benannt, zum Beispiel „Nenner: x + 1“, dazu steht, was beim Loslassen passiert. Nach dem Antippen wechseln **Größere Einheit** und **Kleinere Einheit** die Auswahl; mit der Maus geht das beim Ziehen auch mit dem Mausrad.
+
+**Weitere Umformungen** sind größten Faktor ausklammern, binomische Formeln rückwärts, Zahlen kürzen, erweitern, Brüche auf den Hauptnenner bringen und teilweise die Wurzel ziehen.
+
+**Probe.** Ist eine Bruch- oder Wurzelgleichung aufgelöst, steht darunter, ob jeder Wert die Ausgangsgleichung erfüllt, nicht zur Definitionsmenge gehört oder eine Scheinlösung ist.
+
+### Kurvendiskussion
+
+Ein Graph (**⋯ → Graph**) bietet darunter die **Kurvendiskussion** in aufklappbaren Schritten: Definitionsmenge, Symmetrie, Nullstellen, Achsenschnittpunkte, Polstellen und Lücken, Verhalten im Unendlichen, Monotonie, Extrem- und Wendepunkte. Sie gilt für ganzrationale Funktionen bis Grad 4 und gebrochen-rationale bis Grad 2 (höher nur bei rationalen Nullstellen). Andere Funktionen meldet Termwerk als nicht unterstützt.
+
 ## 5 Üben: Aufgaben und Rechenwege
 
 ### Aufgabensammlung
@@ -228,6 +238,7 @@ Nach dem ersten Besuch läuft Termwerk auch ohne Netz. Gibt es eine neue Fassung
 
 ## Anhang B: Annahmen und offene Punkte
 
+- Die Prüfung des Rechenkerns arbeitet mit Stichproben und ist kein Beweis. Ergebnisse vor dem Unterricht nachrechnen.
 - Die verbesserte Handschrifterkennung ist nur mit künstlich erzeugten Strichen gemessen, nicht mit Schülerschriften.
 - Sehr lange Gleichungen können auf schmalen Handys noch über den Rand ragen.
 - Die Bedienung wurde im Browser Chromium mit automatisierten Tests und Bildschirmfotos geprüft.

@@ -123,9 +123,9 @@ Termwerk befindet sich in aktiver Entwicklung. Es ist für die Erprobung im Unte
 
 | Bereich | Aktuelle Grenze |
 | --- | --- |
-| Mathematik | Der eigene symbolische Rechenkern deckt nicht sämtliche Ausdrücke oder Sonderfälle ab. Definitionsmengen, Vorzeichenwechsel bei Ungleichungen, nicht äquivalente Umformungen und mögliche Scheinlösungen brauchen weitere systematische Tests. |
-| Funktionsanalyse | Graphen und ausgewählte Analysefunktionen sind vorhanden; keine vollständige, verifizierte Kurvendiskussion sämtlicher Funktionstypen. |
-| Direkte Manipulation | Bei dicht stehenden Ausdrücken und verschachtelten Brüchen oder Potenzen können Griff und Ziel mehrdeutig sein. Nicht alle sinnvollen Transformationen werden bereits angeboten. |
+| Mathematik | Umformungen mit Brüchen, Wurzeln und Quadraten werden mit Zufallsaufgaben gegengeprüft; Bruch- und Wurzelgleichungen erhalten eine Probe. Das ist kein Beweis: Geprüft wird an Stichproben, die Probe findet keine verloren gegangenen Lösungen, Ungleichungen haben keine Probe, und Definitionsmengen stehen als Bedingung da, nicht nach x aufgelöst (bei tan fehlen sie). |
+| Funktionsanalyse | Kurvendiskussion für ganzrationale Funktionen bis Grad 4 und gebrochen-rationale bis Grad 2 in Zähler und Nenner (höher nur bei rationalen Nullstellen), numerisch gegengeprüft. Wurzel-, Betrags-, trigonometrische, Exponential- und Logarithmusfunktionen werden nicht unterstützt. |
+| Direkte Manipulation | Beim Greifen wird der gefasste Ausdruck benannt, die Einheit lässt sich größer oder kleiner wählen. Es fehlen unter anderem: Variablen kürzen, quadratische Ergänzung, Faktorisieren wie bei x² + 5x + 6, p-q-Formel als Schritt, Wurzel im Nenner beseitigen. |
 | Handschrift | Lokale, vereinfachte Zeichenerkennung. Brüche (eine Ebene verschachtelt), Hochzahlen und Wurzeln werden gelesen, gemessen jedoch nur mit künstlich erzeugten Strichen. Indizes werden nicht unterstützt; Zeichen, die sich berühren, und uneindeutige Zeichen können falsch erkannt werden. Vorschläge stets prüfen. |
 | Touch und Layout | Die Fingerbedienung wurde vom Projektinitiator auf seinem iPad positiv beurteilt. Die jüngste visuelle Überarbeitung wurde noch nicht erneut auf realer Hardware geprüft. Kleine Displays, Stiftbedienung, Mehrfinger-Gesten und Safari brauchen weitere Tests. |
 | Didaktik | Lehrplanabdeckung, Aufgabenvielfalt, AFB-Kennzeichnung und Rückmeldungen sind noch nicht flächendeckend fachlich validiert. |

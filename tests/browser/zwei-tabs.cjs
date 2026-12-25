@@ -89,6 +89,8 @@ async function busy(browser){
  assert.equal((await rows(one)).length,4,'während der Eingabe')
  await one.keyboard.type(' dann');await one.evaluate(()=>document.activeElement.blur())
  await one.waitForFunction(()=>state.blocks.filter(b=>b.kind==='math').length===5)
+ // der Stand kommt vor dem Neuzeichnen an: erst greifen, wenn die Rechnung auch zu sehen ist
+ await one.waitForFunction(()=>document.querySelectorAll('.board .block.math').length===5)
  assert((await one.evaluate(()=>state.blocks.find(b=>b.kind==='note').text)).includes('dann'))
  assert((await one.evaluate(()=>localStorage.getItem('termwerk-v1'))).includes('dann'))
  // Zug am Griff
